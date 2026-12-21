@@ -36,6 +36,51 @@ function lsOf(blocks) {
   return { sessions: [{ id: 1, tabs: [{ id: 2, blocks }] }], detached: [] };
 }
 
+describe("remote agents between window updates", () => {
+  it("keeps an idle agent absent from local discovery until the window drops it", async () => {
+    await withDaemon({ list: async () => lsOf([]) }, async ({ handle, dir }) => {
+      const obs = join(dir, "observation-vm-remote.json");
+      const publish = async (agents, seq) => {
+        writeFileSync(obs, JSON.stringify({ v: 1, generation: "remote", seq, agents }));
+        const t = Date.now() / 1000 + seq;
+        utimesSync(obs, t, t);
+        await handle.ingest();
+      };
+      await publish([{ pane: 603, agent: "omp", state: "idle" }], 1);
+      assert.equal(handle.state.get(603).agent_status, "idle");
+      await handle.ingest();
+      assert.equal(handle.state.get(603).agent_status, "idle");
+
+      await publish(null, 2);
+      assert.equal(handle.state.get(603).agent_status, "idle");
+      await publish([{ pane: 603, agent: "omp", state: "working" }], 3);
+      assert.equal(handle.state.get(603).agent_status, "working");
+      await publish([], 4);
+      assert.throws(() => handle.state.get(603), (e) => e.code === "agent_not_found");
+    });
+  });
+
+  it("expires a silent window without dropping agents from a fresh window", async (t) => {
+    await withDaemon({ list: async () => lsOf([]) }, async ({ handle, dir }) => {
+      const first = join(dir, "observation-vm-a.json");
+      const second = join(dir, "observation-vm-b.json");
+      const now = Date.now();
+      const earlier = (now - 10000) / 1000;
+      writeFileSync(first, JSON.stringify({ v: 1, agents: [{ pane: 604, agent: "omp", state: "idle" }] }));
+      utimesSync(first, earlier, earlier);
+      await handle.ingest();
+      writeFileSync(second, JSON.stringify({ v: 1, agents: [{ pane: 605, agent: "omp", state: "working" }] }));
+      await handle.ingest();
+      assert.equal(handle.state.get(604).agent_status, "idle");
+
+      t.mock.method(Date, "now", () => now + 10000);
+      await handle.ingest();
+      assert.throws(() => handle.state.get(604), (e) => e.code === "agent_not_found");
+      assert.equal(handle.state.get(605).agent_status, "working");
+    });
+  });
+});
+
 describe("discovery (bug: a stale native entry blocked start)", () => {
   it("a block Tern still marks as an agent, whose pane is back at its shell, is no agent", async () => {
     const tern = {

@@ -153,6 +153,16 @@ describe("detection loop", () => {
     assert.throws(() => w.state.get(7), (e) => e.code === "agent_not_found");
   });
 
+  it("keeps remote agents beyond the local process miss limit", async () => {
+    const w = world();
+    const agent = { pane: 9, host: 3, agent: "omp", state: "idle" };
+    w.state.observe({ v: 1, agents: [agent] });
+    await run(w, (TIMING.MISS_LIMIT + 1) * TIMING.PROBE_IDENTIFIED_MS, 100);
+    assert.equal(w.state.get(9).agent_status, "idle");
+    w.state.observe({ v: 1, agents: [{ ...agent, state: "working" }] });
+    assert.equal(w.state.get(9).agent_status, "working");
+  });
+
   it("a native the probe cannot confirm is released after 6 misses", async () => {
     const w = world({ processes: { 8: new Error("pane unreadable") } });
     w.state.observe({ v: 1, generation: "w1", agents: [{ pane: 8, agent: "omp", state: "idle" }], panes: [] });
