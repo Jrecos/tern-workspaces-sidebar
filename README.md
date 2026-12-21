@@ -28,14 +28,15 @@ you are on. A linked copy reads the source in place, so an edit shows up on the 
 `tern plugin reload`; an installed copy is a normal plugin folder under Tern's plugins
 directory.
 
-## Open a project in OMP
+## Open a project in OMP or a terminal
 
 Install this fork on the computer running the Tern window and on each remote host
 you browse. The host lists its own folders. The window displays them in Tern's picker.
 
 1. Click **+** beside the workspace name.
 2. Click a folder to browse inside it, or **Parent folder** to go up. Type to filter the list.
-3. Click **Open OMP here** to start a new tab in the displayed folder.
+3. Click **Select this folder** when the displayed path is the one you want.
+4. Choose **OMP** or **Terminal** to open a new tab in that folder.
 
 Press Escape to cancel without opening a tab. Tern's **Go to directory** shortcut
 still opens its original picker.
