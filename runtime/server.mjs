@@ -476,7 +476,7 @@ export async function serve({
     return { lsFresh: true, lsPanes, agentObs };
   }
 
-  const observedFiles = new Map(); // name -> mtimeMs already ingested
+  const observedFiles = new Map();
   // The rail's sound switch rides its observation (`sound: false` mutes). A
   // `chime` an older rail still hands over is not played: the notifier already
   // chimed that transition, after herdr's delay.
@@ -510,11 +510,14 @@ export async function serve({
           observedFiles.delete(name);
           continue;
         }
-        if ((observedFiles.get(name) ?? -1) >= mtimeMs) continue;
-        observedFiles.set(name, mtimeMs);
+        const file = observedFiles.get(name) ?? {};
+        if (file.mtimeMs === mtimeMs) continue;
+        file.mtimeMs = mtimeMs;
+        observedFiles.set(name, file);
         if (now - mtimeMs > OBS_FRESH_MS) {
+          file.keep = null;
           stats.staleSkipped += 1;
-          continue; // stale publisher: ignore, never apply, never sweep
+          continue;
         }
         let raw;
         try {
@@ -525,19 +528,25 @@ export async function serve({
         takeSoundFlag(raw);
         const r = state.observe(raw, { sweep: false });
         if (!r.applied) continue;
-        freshStreams += 1;
-        const agents = Array.isArray(raw.agents) ? raw.agents : [];
-        if (agents.length > 0) allEmptyFresh = false;
-        for (const b of agents) {
+        file.acceptedAt = mtimeMs;
+        file.keep = [];
+        for (const b of raw.agents) {
           if (b?.state === "exited") continue;
           const p = paneIdOf(b);
-          if (p !== null) unionKeep.add(p);
+          if (p !== null) file.keep.push(p);
         }
       }
-      // Drop tracking for deleted observation files.
+      // Local discovery cannot see remote panes. Keep their IDs between window updates.
       const listed = new Set(entries.map((e) => e.name));
-      for (const name of [...observedFiles.keys()]) {
-        if (!listed.has(name)) observedFiles.delete(name);
+      for (const [name, file] of observedFiles) {
+        if (!listed.has(name)) {
+          observedFiles.delete(name);
+          continue;
+        }
+        if (!file.keep || now - file.acceptedAt > OBS_FRESH_MS) continue;
+        freshStreams += 1;
+        if (file.keep.length > 0) allEmptyFresh = false;
+        for (const p of file.keep) unionKeep.add(p);
       }
       if (tern && typeof tern.list === "function" && !discoveryDue(now)) {
         // Between discoveries: the last answer still stands for the sweep while
