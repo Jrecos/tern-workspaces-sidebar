@@ -284,7 +284,7 @@ local function pick_project(cx: WindowCx)
 			for _, name in answer.folders do
 				table.insert(items, { label = name, icon = "folder", path = prefix .. name })
 			end
-			next_cx:pick({ items = items, placeholder = path, icon = "folder" }):next(function(item: PickItem?, _err: any, pick_cx: WindowCx?)
+			next_cx:pick({ items = items, placeholder = "Search folders…  " .. path, icon = "search" }):next(function(item: PickItem?, _err: any, pick_cx: WindowCx?)
 				if not pick_cx or not current(pick_cx) then
 					return
 				end
