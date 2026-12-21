@@ -35,8 +35,9 @@ you browse. The host lists its own folders. The window displays them in Tern's p
 
 1. Click **+** beside the workspace name.
 2. Click a folder to browse inside it, or **Parent folder** to go up. Type to filter the list.
-3. Click **Select this folder** when the displayed path is the one you want.
-4. Choose **OMP** or **Terminal** to open a new tab in that folder.
+3. Click **Open OMP here** or **Open Terminal here** at the top of the list to open a new
+   tab in the displayed folder. If a search hides those actions, clear the search or click
+   a matching folder.
 
 Press Escape to cancel without opening a tab. Tern's **Go to directory** shortcut
 still opens its original picker.

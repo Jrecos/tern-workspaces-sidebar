@@ -234,30 +234,6 @@ local function pick_project(cx: WindowCx)
 		return folder_flow == flow and shown.id == flow.id and shown.host == flow.host
 	end
 
-	local function choose_program(c: WindowCx, path: string)
-		c:pick({
-			placeholder = "Open " .. path .. " with",
-			items = {
-				{ label = "OMP", icon = "agent", command = "omp" },
-				{ label = "Terminal", icon = "terminal" },
-			},
-		}):next(function(choice: PickItem?, _err: any, target: WindowCx?)
-			if not target or not current(target) then
-				return
-			end
-			folder_flow = nil
-			if not choice then
-				return
-			end
-			local ok, reason = pcall(function()
-				target.layout:new_tab({ cwd = path, command = choice.command }, { focus = true })
-			end)
-			if not ok then
-				target:toast("error", "Could not open " .. choice.label, tostring(reason))
-			end
-		end)
-	end
-
 	local browse: (WindowCx, string?) -> ()
 	browse = function(c: WindowCx, requested: string?)
 		c.hosts:send(flow.host, { op = "folders", path = requested }):next(function(answer: any, err: any, next_cx: WindowCx?)
@@ -271,7 +247,8 @@ local function pick_project(cx: WindowCx)
 			end
 			local path: string = answer.path
 			local items: { PickItem } = {
-				{ label = "Select this folder", detail = path, icon = "folder-open", open = true },
+				{ label = "Open OMP here", detail = path, icon = "agent", command = "omp" },
+				{ label = "Open Terminal here", detail = path, icon = "terminal" },
 			}
 			if path ~= "/" then
 				table.insert(items, {
@@ -288,12 +265,19 @@ local function pick_project(cx: WindowCx)
 				if not pick_cx or not current(pick_cx) then
 					return
 				end
-				if not item then
-					folder_flow = nil
-				elseif item.open then
-					choose_program(pick_cx, path)
-				else
+				if item and item.path then
 					browse(pick_cx, item.path)
+					return
+				end
+				folder_flow = nil
+				if not item then
+					return
+				end
+				local ok, reason = pcall(function()
+					pick_cx.layout:new_tab({ cwd = path, command = item.command }, { focus = true })
+				end)
+				if not ok then
+					pick_cx:toast("error", "Could not open " .. path, tostring(reason))
 				end
 			end)
 		end)
