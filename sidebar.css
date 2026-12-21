@@ -73,6 +73,21 @@
 
 /* Etiquetas: ocupan el espacio libre y cortan con puntos suspensivos, en vez de
    partir una ruta al medio. Los badges quedan pegados al borde derecho. */
+.sf-region[data-surface$='.canvas'] .sf-row > .sf-col {
+	flex: 1 1 auto;
+	min-width: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.sf-region[data-surface$='.canvas'] .sf-row > .sf-col > .sf-text:first-child {
+	font-size: 14px;
+}
+
+.sf-region[data-surface$='.canvas'] .sf-row > .sf-col > .sf-text:last-child {
+	font-size: 12px;
+}
+
 .sf-region[data-surface$='.canvas'] .sf-row > .sf-text {
 	flex: 1 1 auto;
 	min-width: 0;

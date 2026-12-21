@@ -125,100 +125,40 @@ local function refresh(cx: WindowCx)
 	end
 end
 
---- Mount a rail in `tab_id`, already drawn as seen from that tab, on the left of the tab's
---- terminal and at the shared width. The tab may be one the window is not showing: the
---- paint tick mounts rails ahead (`premount`), so a visit never finds a tab without one.
-local function open(cx: WindowCx, tab_id: number, focus: boolean)
+-- A canvas belongs to the current host. Moving it to another host leaves it here.
+local function open(cx: WindowCx, tab_id: number)
 	if opening then
 		return
 	end
 	local now = tern.now()
 	local last_time = tab_opening_times[tab_id]
-	if last_time and (now - last_time) < 1200 then
+	if last_time and now - last_time < 1200 then
+		return
+	end
+	local target = layout_mod.find_tab_terminal(cx, model.is_mine, tab_id)
+	if not target then
 		return
 	end
 	tab_opening_times[tab_id] = now
-
 	opening = true
-	pcall(function()
-		local focused = cx.session:focused()
-		local active_tab = if focused then model.tab_of(cx, focused) else nil
-		local target = layout_mod.find_tab_terminal(cx, model.is_mine, tab_id)
-		if not target and active_tab == tab_id then
-			target = focused
-		end
-		if not target then
-			-- A tab with nothing but a rail would be closed as empty: mount none.
-			return
-		end
-		local pane, _err = cx.canvas:open({
+	local ok, pane = pcall(function()
+		return cx.canvas:open({
 			title = TITLE,
 			about = "Workspaces Sidebar. Click a workspace to fold it, a tab to focus it, ⋯ for the menu. Hide closes the sidebar; Ctrl+Alt+B brings it back.",
 			view = view_mod.build(model.seen_from(model.snapshot(cx), tab_id)),
-			how = "beside",
-			focus = focus,
+			target = target,
+			dir = "left",
+			ratio = layout_mod.target_ratio(),
+			focus = false,
 		})
-		if pane then
-			model.invalidate()
-			-- Straight to the left of the tab's terminal, whichever tab that is.
-			local moved = cx.layout:move(pane, target, "left", { focus = false })
-			if not moved and active_tab ~= tab_id then
-				cx.layout:move_to_tab(pane, tab_id, { focus = false })
-			end
-			if active_tab ~= tab_id then
-				-- The pane moved into a tab becomes that tab's focused block, so the rail
-				-- would be: the tab's title would read `Workspaces` and the visit would land
-				-- the keyboard on the rail. Moving the terminal back beside the rail hands the
-				-- tab's focus to it, with no focus call (which would show that tab, and clear
-				-- the alert of a terminal nobody looked at).
-				cx.layout:move(target, pane, "right", { focus = false })
-			end
-			layout_mod.match_ratio(cx, model.is_mine, pane, tab_id, layout_mod.target_ratio())
-		end
 	end)
 	opening = false
-end
-
---- Mount the rail of one tab that has none yet, off the click's path: the tabs of the
---- current session first, then the others. One per call (the paint tick calls it), and only
---- in tabs Tern can lay out and that hold a terminal. Measured without it: the first visit to
---- a tab showed the terminal full width, then the rail sliding in (~270 ms).
-local function premount(cx: WindowCx)
-	if opening or not tern.kv.get("pinned") then
-		return
-	end
-	-- A mount costs a build, an open, a move and a few resizes: only in a hook that has
-	-- most of its budget left. The next tick tries again.
-	if tern.now() - hook_started > 10 then
-		return
-	end
-	local has: { [number]: boolean } = {}
-	for _, p in mine(cx) do
-		local t = model.tab_of(cx, p)
-		if t then
-			has[t] = true
-		end
-	end
-	local cur = cx.sessions:current().id
-	local now = tern.now()
-	local tabs = cx.session:tabs()
-	for pass = 1, 2 do
-		for _, t in tabs do
-			if not has[t.id] and ((pass == 1) == (t.session == cur)) then
-				local last = tab_opening_times[t.id]
-				if (last == nil or now - last >= 1200)
-					and cx.session:layout(t.id) ~= nil
-					and layout_mod.find_tab_terminal(cx, model.is_mine, t.id) ~= nil
-				then
-					open(cx, t.id, false)
-					return
-				end
-			end
-		end
+	if not ok then
+		error(pane)
+	elseif pane then
+		model.invalidate()
 	end
 end
-
--- Ensures active tab in shown workspace has the sidebar mounted and synced
 local function ensure_pinned(cx: WindowCx)
 	if not tern.kv.get("pinned") then
 		return
@@ -227,59 +167,26 @@ local function ensure_pinned(cx: WindowCx)
 	model.auto_close_empty_tabs(cx)
 	model.restore_tab_colors(cx)
 
-	local cur_session = cx.sessions:current().id
-	local tr = layout_mod.target_ratio()
 	local focused = cx.session:focused()
-	local active_tab = if focused then model.tab_of(cx, focused) else nil
-
-	-- Fallback if focused is nil: pick first tab in current session and focus its terminal
-	if not active_tab then
-		for _, t in cx.session:tabs() do
-			if t.session == cur_session then
-				active_tab = t.id
-				local term = layout_mod.find_tab_terminal(cx, model.is_mine, t.id)
-				if term then
-					cx.layout:focus(term)
-				end
-				break
-			end
-		end
-	end
-
-	-- A tab Tern's layout API does not know (it lists the tab, but `layout` answers nil)
-	-- cannot hold the rail: the rail could not find the one it mounted and opened another
-	-- every tick. Leave that tab alone; the rail comes back on the next tab it can hold.
-	if active_tab and cx.session:layout(active_tab) == nil then
+	local tab = if focused then model.tab_of(cx, focused) else nil
+	if not tab then
 		return
 	end
-
-	if active_tab then
-		local has, pane = model.tab_has_sidebar(cx, active_tab)
-		if not has then
-			open(cx, active_tab, false)
-		elseif pane then
-			local l = cx.session:layout(active_tab)
-			if l and l.root and l.root.ratio then
-				-- Reposition sidebar to left if not already there
-				if l.root[1] and not model.is_mine(cx, l.root[1].pane or 0) then
-					local target = layout_mod.find_tab_terminal(cx, model.is_mine, active_tab)
-					if target then
-						cx.layout:move(pane, target, "left", { focus = false })
-						model.invalidate()
-					end
-				end
-				local cur_r = l.root.ratio
-				local prev_known = layout_mod.known_ratio(active_tab)
-				if prev_known and math.abs(cur_r - prev_known) > 0.015 and cur_r >= 0.05 and cur_r <= 0.60 then
-					tern.kv.set("sidebar_ratio", cur_r)
-					tr = cur_r
-				end
-				layout_mod.set_known_ratio(active_tab, cur_r)
-
-				if math.abs(cur_r - tr) > 0.015 then
-					layout_mod.match_ratio(cx, model.is_mine, pane, active_tab, tr)
-				end
-			end
+	local layout = cx.session:layout(tab)
+	if not layout then
+		return
+	end
+	local has, pane = model.tab_has_sidebar(cx, tab)
+	if not has then
+		open(cx, tab)
+	elseif pane and layout.root and layout.root[1] and layout.root[1].pane == pane then
+		local ratio = layout.root.ratio
+		local previous = layout_mod.known_ratio(tab)
+		if ratio and previous and math.abs(ratio - previous) > 0.015 and ratio >= 0.05 and ratio <= 0.60 then
+			tern.kv.set("sidebar_ratio", ratio)
+		end
+		if ratio then
+			layout_mod.set_known_ratio(tab, ratio)
 		end
 	end
 end
@@ -1256,8 +1163,6 @@ local function paint_tick(cx: WindowCx?)
 	model.invalidate()
 	pcall(model.auto_close_empty_tabs, cx)
 	pcall(ensure_pinned, cx)
-	-- One rail mounted ahead in a tab that has none, so no visit finds it missing.
-	pcall(premount, cx)
 
 	-- Update the chrome snapshot for the pure status formatter
 	local ok, cur = pcall(function() return cx.sessions:current() end)
@@ -1313,20 +1218,5 @@ end)
 
 tern.on("focus", function(ev: any, cx: WindowCx)
 	refocus_terminal(ev, cx)
-	local tab_id = ev and ev.tab
-	if tab_id then
-		local l = cx.session:layout(tab_id)
-		if l and l.root and l.root[1] and l.root.ratio then
-			local p = l.root[1].pane
-			if p and model.is_mine(cx, p) then
-				local cur_r = l.root.ratio
-				local prev_known = layout_mod.known_ratio(tab_id)
-				if prev_known and math.abs(cur_r - prev_known) > 0.015 and cur_r >= 0.05 and cur_r <= 0.60 then
-					tern.kv.set("sidebar_ratio", cur_r)
-				end
-				layout_mod.set_known_ratio(tab_id, cur_r)
-			end
-		end
-	end
 	on_window_change(cx)
 end)

@@ -101,7 +101,7 @@ function view_mod.fingerprint(snap: model.Snapshot): string
 			flag_str ..= (if tf.alert then "A" else "") .. (if tf.done then "D" else "")
 		end
 		local col = t.color or tern.kv.get("tab_color_" .. t.id) or ""
-		table.insert(parts, "t" .. t.id .. ":" .. col .. ":" .. flag_str .. ":" .. (t.name or t.title or t.cwd or ""))
+		table.insert(parts, "t" .. t.id .. ":" .. col .. ":" .. flag_str .. ":" .. (t.name or "") .. ":" .. (t.title or "") .. ":" .. (t.cwd or ""))
 	end
 	return table.concat(parts, "|")
 end
@@ -260,7 +260,9 @@ function view_mod.build(snap: model.Snapshot): Node
 				local effective_color = t.color or tern.kv.get("tab_color_" .. t.id)
 				local color_info = if effective_color then COLOR_LABELS[effective_color] else nil
 
-				local display_name = format.tab_display_name(t, snap.panes[t.pane])
+				local pane = snap.panes[t.pane]
+				local display_name = format.tab_display_name(t, pane)
+				local show_session = pane and pane.kind == "agent" and t.title and t.title ~= "" and t.cwd and t.cwd ~= ""
 
 				local tf = snap.flags[t.id]
 				local dot_token = if color_info
@@ -269,17 +271,21 @@ function view_mod.build(snap: model.Snapshot): Node
 				local dot_glyph = if is_active or color_info then "● " else "○ "
 				local tab_icon = if tf and tf.is_agent then "user" else "terminal"
 
+				local label = tern.ui.text({
+					tern.ui.span(branch, "dim"),
+					tern.ui.span(dot_glyph, dot_token),
+					tern.ui.span(if show_session then format.path(t.cwd) else display_name, if show_session or is_active then "strong" else ""),
+				})
+				if show_session then
+					label = tern.ui.col({ label, tern.ui.text({ tern.ui.span(t.title, "dim") }) })
+				end
 				local tab_cells: { Node } = {
 					tern.ui.node("icon", {
 						name = tab_icon,
 						tone = if is_active then "accent" else "muted",
 						role = "ws-icon",
 					}),
-					tern.ui.text({
-						tern.ui.span(branch, "dim"),
-						tern.ui.span(dot_glyph, dot_token),
-						tern.ui.span(display_name, if is_active then "strong" else ""),
-					}),
+					label,
 				}
 
 				if tf then

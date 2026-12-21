@@ -14,64 +14,6 @@ function layout_mod.target_ratio(): number
 	return DEFAULT_RATIO
 end
 
--- Window VM exposes no cols; calibrate from observed resize deltas
-function layout_mod.estimated_window_cols(): number
-	local est = tern.kv.get("cols_est")
-	if type(est) == "number" and est >= 40 and est <= 600 then
-		return est
-	end
-	return 180
-end
-
-function layout_mod.calibrate_cols(cells: number, delta_ratio: number)
-	if math.abs(delta_ratio) > 0.005 and math.abs(cells) > 0 then
-		local est = math.floor(math.abs(cells / delta_ratio) + 0.5)
-		if est >= 40 and est <= 600 then
-			tern.kv.set("cols_est", est)
-		end
-	end
-end
-
--- Snap a tab's sidebar split to target ratio; converges in ≤6 hops (max 3 in practice)
-function layout_mod.match_ratio(
-	cx: WindowCx,
-	is_mine: (WindowCx, number) -> boolean,
-	pane: number,
-	tab_id: number,
-	target: number
-)
-	local cols = layout_mod.estimated_window_cols()
-	for _ = 1, 6 do
-		local l = cx.session:layout(tab_id)
-		if not l or not l.root or not l.root.ratio then
-			break
-		end
-		local cur = l.root.ratio
-		local diff = target - cur
-		if math.abs(diff) < 0.015 then
-			break
-		end
-		local cells = math.floor(diff * cols + (if diff > 0 then 0.5 else -0.5))
-		if cells == 0 then
-			break
-		end
-		local ok = cx.layout:resize(pane, "right", cells)
-		if not ok then
-			break
-		end
-		local l_after = cx.session:layout(tab_id)
-		if l_after and l_after.root and l_after.root.ratio then
-			local delta = l_after.root.ratio - cur
-			layout_mod.calibrate_cols(cells, delta)
-			cols = layout_mod.estimated_window_cols()
-		end
-	end
-	local l_end = cx.session:layout(tab_id)
-	if l_end and l_end.root and l_end.root.ratio then
-		tab_known_ratios[tab_id] = l_end.root.ratio
-	end
-end
-
 function layout_mod.known_ratio(tab_id: number): number?
 	return tab_known_ratios[tab_id]
 end
