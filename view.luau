@@ -246,6 +246,14 @@ function view_mod.build(snap: model.Snapshot): Node
 				actions = { click = "movehere:" .. s.id },
 			}))
 		else
+			table.insert(header_cells, tern.ui.node("badge", {
+				key = "project_" .. s.id,
+				role = "ws-project",
+				text = "+",
+				title = "Open project in " .. s.name,
+				tone = "accent",
+				actions = { click = "project:" .. s.id },
+			}))
 			table.insert(header_cells, more_icon("ws", s.id))
 		end
 

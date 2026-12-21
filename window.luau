@@ -1014,6 +1014,14 @@ canvas_action = function(ev: CanvasAction, cx: WindowCx): boolean?
 		end
 	elseif kind == "close_tab" and n then
 		layout_mod.close_tab(cx, n)
+	elseif kind == "project" and n then
+		if cx.sessions:current().id ~= n then
+			cx.sessions:switch(n)
+		end
+		if cx.sessions:current().id == n then
+			cx:command("goto_directory")
+		end
+		return true
 	elseif kind == "new_tab" and n then
 		-- Create tab in designated workspace
 		local cur_s = cx.sessions:current().id
