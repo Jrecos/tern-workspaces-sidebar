@@ -220,6 +220,69 @@ local function get_session_cwd(cx: WindowCx, session_id: number): string
 	return model.session_cwd(cx, session_id) or HOME
 end
 
+local folder_flow: ManagedSession? = nil
+
+local function pick_project(cx: WindowCx)
+	local flow = cx.sessions:current()
+	folder_flow = flow
+	local focused = cx.session:focused()
+	local pane = if focused then cx.session:pane(focused) else nil
+	local start = if pane and pane.cwd and pane.cwd ~= "" then pane.cwd else nil
+
+	local function current(c: WindowCx): boolean
+		local shown = c.sessions:current()
+		return folder_flow == flow and shown.id == flow.id and shown.host == flow.host
+	end
+
+	local browse: (WindowCx, string?) -> ()
+	browse = function(c: WindowCx, requested: string?)
+		c.hosts:send(flow.host, { op = "folders", path = requested }):next(function(answer: any, err: any, next_cx: WindowCx?)
+			if not next_cx or not current(next_cx) then
+				return
+			end
+			if err or answer.error then
+				folder_flow = nil
+				next_cx:toast("error", "Could not read folders", tostring(err or answer.error))
+				return
+			end
+			local path: string = answer.path
+			local items: { PickItem } = {
+				{ label = "Open OMP here", detail = path, icon = "terminal", open = true },
+			}
+			if path ~= "/" then
+				table.insert(items, {
+					label = "Parent folder",
+					icon = "folder",
+					path = string.match(path, "^(.+)/[^/]+$") or "/",
+				})
+			end
+			local prefix = if path == "/" then "/" else path .. "/"
+			for _, name in answer.folders do
+				table.insert(items, { label = name, icon = "folder", path = prefix .. name })
+			end
+			next_cx:pick({ items = items, placeholder = path, icon = "folder" }):next(function(item: PickItem?, _err: any, pick_cx: WindowCx?)
+				if not pick_cx or not current(pick_cx) then
+					return
+				end
+				if not item then
+					folder_flow = nil
+				elseif item.open then
+					folder_flow = nil
+					local ok, reason = pcall(function()
+						pick_cx.layout:new_tab({ cwd = path, command = "omp" }, { focus = true })
+					end)
+					if not ok then
+						pick_cx:toast("error", "Could not open OMP", tostring(reason))
+					end
+				else
+					browse(pick_cx, item.path)
+				end
+			end)
+		end)
+	end
+	browse(cx, start)
+end
+
 -- Worktrees -----------------------------------------------------------------
 -- Menus and flows mirror herdr: create from the repo's main checkout, open any
 -- checkout git already knows, delete a linked checkout without touching its branch.
@@ -1019,7 +1082,7 @@ canvas_action = function(ev: CanvasAction, cx: WindowCx): boolean?
 			cx.sessions:switch(n)
 		end
 		if cx.sessions:current().id == n then
-			cx:command("goto_directory")
+			pick_project(cx)
 		end
 		return true
 	elseif kind == "new_tab" and n then
@@ -1193,6 +1256,9 @@ tern.timer(225, paint_tick)
 --- also stops answering clicks. Every handler below goes through here, which is why losing
 --- this function once broke the rail on every tab switch without breaking the ticks.
 local function on_window_change(cx: WindowCx)
+	if folder_flow and cx.sessions:current().id ~= folder_flow.id then
+		folder_flow = nil
+	end
 	-- Before the paint tick has compiled the rail's modules, a window event would pay that
 	-- compile and a whole build in one hook (measured: `window_start` passed 50 ms on a cold
 	-- window and was disabled). The paint tick mounts and draws a moment later.

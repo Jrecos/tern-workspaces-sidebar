@@ -8,17 +8,17 @@ commands herdr has (`list`, `get`, `read`, `wait`, `prompt`, `start`).
 
 ## Install
 
-Tern is required, and it is in closed beta. This plugin is tested against builds 0.8.2 and
-0.8.3. The agent runtime needs Node.js on `PATH` (tested with Node 26).
+The folder picker in this fork was tested with Tern 1.0.1 on macOS and Linux hosts.
+The separate agent runtime needs Node.js on `PATH`.
 
 ```sh
-tern plugin install github.com/tobiasesquivel/tern-workspaces-sidebar
+tern plugin install github.com/Jrecos/tern-workspaces-sidebar
 ```
 
 To run the source instead, clone it and link that folder:
 
 ```sh
-git clone https://github.com/tobiasesquivel/tern-workspaces-sidebar ~/src/tern-workspaces-sidebar
+git clone https://github.com/Jrecos/tern-workspaces-sidebar ~/src/tern-workspaces-sidebar
 tern plugin link ~/src/tern-workspaces-sidebar
 tern plugin reload
 ```
@@ -27,6 +27,18 @@ Either way, `tern plugin list` shows the plugin as `ready`, and the sidebar appe
 you are on. A linked copy reads the source in place, so an edit shows up on the next
 `tern plugin reload`; an installed copy is a normal plugin folder under Tern's plugins
 directory.
+
+## Open a project in OMP
+
+Install this fork on the computer running the Tern window and on each remote host
+you browse. The host lists its own folders. The window displays them in Tern's picker.
+
+1. Click **+** beside the workspace name.
+2. Click a folder to browse inside it, or **Parent folder** to go up. Type to filter the list.
+3. Click **Open OMP here** to start a new tab in the displayed folder.
+
+Press Escape to cancel without opening a tab. Tern's **Go to directory** shortcut
+still opens its original picker.
 
 ## Using the sidebar
 
