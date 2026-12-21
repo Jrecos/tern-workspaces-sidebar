@@ -1,0 +1,244 @@
+.backdrop {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100vw;
+	height: 100vh;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #0005;
+}
+
+.frame {
+	box-sizing: border-box;
+	width: min(580px, calc(100vw - 32px));
+	height: min(504px, calc(100vh - 32px));
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 18px;
+	overflow: hidden;
+	border: 1px solid var(--l1);
+	border-radius: 16px;
+	background: var(--tv-bg);
+	color: var(--t1);
+	font: 14px/1.4 var(--sans, sans-serif);
+	box-shadow: 0 18px 90px #0009;
+}
+
+.frame *, .frame *::before, .frame *::after {
+	box-sizing: border-box;
+}
+
+.frame .bar, .frame .foot, .frame .search, .frame .host, .frame button {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+}
+
+.frame .bar, .frame .search, .frame .foot {
+	flex-shrink: 0;
+}
+
+.frame button {
+	flex-shrink: 0;
+	justify-content: center;
+	height: 32px;
+	padding: 0 10px;
+	border: 1px solid transparent;
+	border-radius: 7px;
+	background: transparent;
+	color: var(--t1);
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.frame button:hover, .frame .dir.selected {
+	background: var(--l1);
+}
+
+.frame button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+
+.frame .clear:disabled {
+	visibility: hidden;
+}
+
+.frame .heading {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 18px;
+	font-weight: 600;
+}
+
+.frame .host {
+	flex: 0 1 auto;
+	color: var(--t2);
+	font-size: 12px;
+}
+
+.frame .host span:last-child, .frame .path, .frame .dest {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.frame .close {
+	margin-left: auto;
+}
+
+.frame .path, .frame .dest {
+	flex: 1 1 0;
+}
+
+.frame .path {
+	color: var(--t2);
+}
+
+.frame .search {
+	height: 38px;
+	padding: 0 10px;
+	border: 1px solid var(--l1);
+	border-radius: 8px;
+	color: var(--t2);
+}
+
+.frame .search:focus-within {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+
+.frame .filter {
+	flex: 1 1 0;
+	min-width: 0;
+	width: 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	color: var(--t1);
+	font: inherit;
+}
+
+.frame .filter::placeholder {
+	color: var(--t2);
+	opacity: 1;
+}
+
+.frame .clear {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+}
+
+.frame .mid {
+	flex: 1 1 0;
+	min-height: 0;
+	min-width: 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.frame .r {
+	min-width: 0;
+}
+
+.frame .dir {
+	width: 100%;
+	height: 38px;
+	justify-content: flex-start;
+	text-align: left;
+}
+
+.frame .dir span:first-child {
+	flex-shrink: 0;
+	color: var(--accent);
+}
+
+.frame .dir span:nth-child(2) {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.frame .dir .arr {
+	flex-shrink: 0;
+	margin-left: auto;
+	color: var(--t2);
+}
+
+.frame .foot {
+	padding-top: 14px;
+	border-top: 1px solid var(--l1);
+}
+
+.frame .dest {
+	font-weight: 600;
+}
+
+.frame .secondary {
+	border-color: var(--l1);
+}
+
+.frame .primary {
+	background: var(--accent-fill);
+	color: white;
+	font-weight: 600;
+}
+
+.frame .primary:hover {
+	background: var(--accent-fill);
+	box-shadow: inset 0 0 0 100px #ffffff1a;
+}
+
+.frame .empty {
+	padding: 20px 10px;
+	color: var(--t2);
+	overflow-wrap: anywhere;
+}
+
+.frame .more {
+	width: 100%;
+	color: var(--accent);
+}
+
+@media (max-width: 440px) {
+	.frame .foot {
+		flex-wrap: wrap;
+	}
+
+	.frame .dest {
+		flex-basis: 100%;
+	}
+
+	.frame .foot button {
+		flex: 1 1 0;
+	}
+
+	.frame .foot button span:last-child {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+
+@media (max-height: 400px) {
+	.frame {
+		gap: 6px;
+		padding: 12px;
+		border-radius: 12px;
+	}
+
+	.frame .foot {
+		padding-top: 8px;
+	}
+}

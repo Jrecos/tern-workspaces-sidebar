@@ -7,3 +7,7 @@ icon = "sidebar"
 window = "window.luau"
 host = "host.luau"
 styles = ["sidebar.css"]
+
+[ui.project]
+entry = "project.luau"
+styles = ["project.css"]

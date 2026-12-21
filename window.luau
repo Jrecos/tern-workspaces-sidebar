@@ -222,6 +222,11 @@ end
 
 local folder_flow: ManagedSession? = nil
 
+local function close_project()
+	folder_flow = nil
+	tern.ui.unmount("project")
+end
+
 local function pick_project(cx: WindowCx)
 	local flow = cx.sessions:current()
 	folder_flow = flow
@@ -234,52 +239,79 @@ local function pick_project(cx: WindowCx)
 		return folder_flow == flow and shown.id == flow.id and shown.host == flow.host
 	end
 
+	local listing: { path: string, folders: { string } }? = nil
+	local pending = false
 	local browse: (WindowCx, string?) -> ()
+
+	local function act(ev: { key: string, value: string }, c: WindowCx)
+		if not current(c) then
+			return
+		end
+		if ev.key == "x" then
+			close_project()
+			return
+		end
+		local shown = listing
+		if pending or not shown or ev.value ~= shown.path then
+			return
+		end
+		local path = shown.path
+		if ev.key == "up" then
+			if path ~= "/" then
+				browse(c, string.match(path, "^(.+)/[^/]+$") or "/")
+			end
+		elseif ev.key == "omp" or ev.key == "shell" then
+			close_project()
+			local ok, reason = pcall(function()
+				c.layout:new_tab({ cwd = path, command = if ev.key == "omp" then "omp" else nil }, { focus = true })
+			end)
+			if not ok then
+				c:toast("error", "Could not open " .. path, tostring(reason))
+			end
+		else
+			local index = tonumber(string.match(ev.key, "^dir(%d+)$"))
+			local name = index and shown.folders[index]
+			if name then
+				browse(c, (if path == "/" then "/" else path .. "/") .. name)
+			end
+		end
+	end
+
 	browse = function(c: WindowCx, requested: string?)
+		pending = true
 		c.hosts:send(flow.host, { op = "folders", path = requested }):next(function(answer: any, err: any, next_cx: WindowCx?)
 			if not next_cx or not current(next_cx) then
 				return
 			end
+			pending = false
 			if err or answer.error then
-				folder_flow = nil
+				if not listing then
+					folder_flow = nil
+				end
 				next_cx:toast("error", "Could not read folders", tostring(err or answer.error))
 				return
 			end
-			local path: string = answer.path
-			local items: { PickItem } = {
-				{ label = "Open OMP here", detail = path, icon = "agent", command = "omp" },
-				{ label = "Open Terminal here", detail = path, icon = "terminal" },
-			}
-			if path ~= "/" then
-				table.insert(items, {
-					label = "Parent folder",
-					icon = "folder",
-					path = string.match(path, "^(.+)/[^/]+$") or "/",
-				})
+			local first = not listing
+			listing = answer
+			answer.workspace = flow.name
+			if not first then
+				tern.ui.update("project", answer)
+				return
 			end
-			local prefix = if path == "/" then "/" else path .. "/"
-			for _, name in answer.folders do
-				table.insert(items, { label = name, icon = "folder", path = prefix .. name })
-			end
-			next_cx:pick({ items = items, placeholder = "Search folders…  " .. path, icon = "search" }):next(function(item: PickItem?, _err: any, pick_cx: WindowCx?)
-				if not pick_cx or not current(pick_cx) then
-					return
-				end
-				if item and item.path then
-					browse(pick_cx, item.path)
-					return
-				end
-				folder_flow = nil
-				if not item then
-					return
-				end
-				local ok, reason = pcall(function()
-					pick_cx.layout:new_tab({ cwd = path, command = item.command }, { focus = true })
-				end)
-				if not ok then
-					pick_cx:toast("error", "Could not open " .. path, tostring(reason))
-				end
-			end)
+			tern.ui.mount("project", {
+				ui = "project",
+				slot = "overlay.modal",
+				model = answer,
+				event = act,
+				closed = function(reason, message, window)
+					if folder_flow == flow then
+						folder_flow = nil
+					end
+					if reason == "failed" then
+						window:toast("error", "Could not show project folders", message)
+					end
+				end,
+			})
 		end)
 	end
 	browse(cx, start)
@@ -1259,7 +1291,7 @@ tern.timer(225, paint_tick)
 --- this function once broke the rail on every tab switch without breaking the ticks.
 local function on_window_change(cx: WindowCx)
 	if folder_flow and cx.sessions:current().id ~= folder_flow.id then
-		folder_flow = nil
+		close_project()
 	end
 	-- Before the paint tick has compiled the rail's modules, a window event would pay that
 	-- compile and a whole build in one hook (measured: `window_start` passed 50 ms on a cold

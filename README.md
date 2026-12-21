@@ -8,7 +8,7 @@ commands herdr has (`list`, `get`, `read`, `wait`, `prompt`, `start`).
 
 ## Install
 
-The folder picker in this fork was tested with Tern 1.0.1 on macOS and Linux hosts.
+The project browser was tested in Tern 1.0.1 on macOS.
 The separate agent runtime needs Node.js on `PATH`.
 
 ```sh
@@ -31,16 +31,15 @@ directory.
 ## Open a project in OMP or a terminal
 
 Install this fork on the computer running the Tern window and on each remote host
-you browse. The host lists its own folders. The window displays them in Tern's picker.
+you browse. Each host lists its own folders.
 
 1. Click **+** beside the workspace name.
-2. Click a folder to browse inside it, or **Parent folder** to go up. Type to filter the list.
-3. Click **Open OMP here** or **Open Terminal here** at the top of the list to open a new
-   tab in the displayed folder. If a search hides those actions, clear the search or click
-   a matching folder.
+2. Type to filter the current folder. Click a folder to enter it or the up arrow to go
+   to its parent. Changing folders clears the search.
+3. Check the folder name at the bottom. Click **Open OMP** or **Terminal** to open a
+   new tab there. Both buttons stay visible while you search or scroll.
 
-Press Escape to cancel without opening a tab. Tern's **Go to directory** shortcut
-still opens its original picker.
+Press Escape to cancel without opening a tab.
 
 ## Using the sidebar
 
