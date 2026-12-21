@@ -176,7 +176,7 @@ export function createDetectionLoop({
     const live = new Set();
     for (const a of state.list()) {
       const p = state.peek(a.pane_id);
-      if (!p) continue;
+      if (!p || p.remote) continue;
       const screen =
         p.agent === "claude" ||
         p.agent === "codex" ||

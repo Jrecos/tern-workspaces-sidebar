@@ -327,6 +327,7 @@ export class RuntimeState {
       terminal_id: o.terminal_id,
       agent: o.agent,
       native: o.native === true,
+      remote: o.remote === true,
       launch_pending: o.launch_pending === true,
       startup_gate: o.startup_gate,
       agent_status: this._deriveStatus(o),
@@ -900,6 +901,7 @@ export class RuntimeState {
         agent: kind,
         source: "native",
         native: true,
+        remote: b.host > 0,
         state: mapped,
         message:
           typeof b.last_message === "string"
