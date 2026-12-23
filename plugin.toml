@@ -1,7 +1,7 @@
 schema = 1
 id = "workspaces-sidebar"
 name = "Workspaces Sidebar"
-version = "0.5.1"
+version = "0.6.0"
 description = "Agents grouped by host, project and tab in Tern’s vertical sidebar."
 icon = "sidebar"
 window = "window.luau"
@@ -11,6 +11,10 @@ styles = ["sidebar.css", "tabs.css"]
 [ui.main]
 entry = "tree.luau"
 styles = ["tree.css"]
+
+[ui.projects]
+entry = "projects.luau"
+styles = ["projects.css"]
 
 [ui.project]
 entry = "project.luau"

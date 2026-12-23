@@ -1,6 +1,6 @@
 # workspaces-sidebar
 
-Version 0.5.0 shows **Agents** below Tern's vertical tabs by default.
+With vertical tabs, the sidebar shows projects above **Agents**.
 Browse hosts, projects, tab leads, and workers without
 opening the classic Workspaces sidebar. The runtime keeps its agent commands
 (`list`, `get`, `read`, `wait`, `prompt`, `start`), badges, and notification sounds.
@@ -31,9 +31,13 @@ avoid duplicate panels. No separate installation or patch is needed.
 
 ## Using Agents
 
-Tab labels show the lead's project folder, or the focused pane's folder when no lead
-folder is known. This overrides custom tab labels while the plugin is active.
-**Agents** keeps the task titles so you can distinguish tabs in the same project.
+The upper list shows one row per project on each host, including tabs without agents.
+It uses the lead's folder, or the focused pane's folder when no lead folder is known.
+Click a project with several tabs to see their titles, then click a title to switch tabs.
+A project with one tab opens that tab directly. Grouping doesn't move panes or rename tabs.
+
+Click **All tabs** beside **Agents** to use Tern's native tab list and filter.
+Click **Group by project** to return to the grouped view.
 
 The tree groups agents by host, then project, then each tab's lead and its workers.
 Projects use the lead's full working directory on that host, not a Git lookup.
