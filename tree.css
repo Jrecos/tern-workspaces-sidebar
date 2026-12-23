@@ -58,6 +58,22 @@
     font-weight: 500;
 }
 
+.ws-mode {
+    margin-left: auto;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: var(--fill-1);
+    color: var(--t2);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ws-mode:hover {
+    background: var(--fill-2);
+    color: var(--t1);
+}
+
 .ws-icon,
 .ws-chevron,
 .ws-state {
@@ -350,6 +366,7 @@
     box-shadow: inset 2px 0 0 var(--accent);
 }
 
+.ws-mode:focus-visible,
 .ws-add:focus-visible,
 .ws-fold:focus-visible,
 .ws-project:focus-visible,

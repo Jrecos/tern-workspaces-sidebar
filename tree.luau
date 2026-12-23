@@ -47,6 +47,12 @@ local function render(ui, model)
         local heading = kit.el(panel, 'heading', 'h2', {class = 'ws-heading'})
         kit.el(heading, 'icon', 'span', {class = 'ws-icon', icon = 'app-omp', ['aria-hidden'] = 'true'})
         kit.el(heading, 'label', 'span', {text = 'Agents'})
+        local switchLabel = if model.nativeTabs then 'Group tabs by project' else 'Show native tabs and filter'
+        kit.el(heading, 'mode', 'button', {
+            class = 'ws-mode', type = 'button', title = switchLabel, ['aria-label'] = switchLabel,
+            text = if model.nativeTabs then 'Group by project' else 'All tabs',
+            on = {click = function() ui.send('native', 'click', '') end},
+        })
         local list = kit.el(panel, 'groups', 'div', {class = 'ws-scroll'})
 
         local function chevron(parent, open)

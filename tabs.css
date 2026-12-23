@@ -1,3 +1,19 @@
+/* Keep Tern's tabs available until the grouped view has actually rendered. */
+#sidebar:has(.wp-projects) > :is(.tn-vt, .tn-vt-find) {
+    display: none;
+}
+
+#sidebar > .plugin-mount[data-plugin=workspaces-sidebar][data-ui=projects] {
+    order: -1;
+    flex: 1;
+    min-height: 0;
+
+    & > .plugin-ui {
+        height: 100%;
+        min-height: 0;
+    }
+}
+
 #sidebar .tn-vt > .tn-vt-host {
     border-radius: var(--r-chip);
     background: var(--fill-1);
