@@ -1,9 +1,5 @@
 --!strict
--- Pinned Workspaces Sidebar for Tern — wiring only.
--- Logic lives in format.luau / model.luau / layout.luau / view.luau.
--- In Tern, canvas panes belong to a tab split tree; this plugin mounts the sidebar
--- canvas on the left of the active tab, syncs widths across tabs, and lists
--- sessions (= workspaces) with their tabs, badges and controls.
+-- Agents uses native vertical tabs. The optional classic rail uses per-tab canvases.
 
 -- The load hook has the same 50 ms as any other, and compiling every module in it went
 -- past (measured: ~35 ms of requires on top of this file's own ~12 ms). So the load
@@ -144,7 +140,7 @@ local function open(cx: WindowCx, tab_id: number)
 	local ok, pane = pcall(function()
 		return cx.canvas:open({
 			title = TITLE,
-			about = "Workspaces Sidebar. Click a workspace to fold it, a tab to focus it, ⋯ for the menu. Hide closes the sidebar; Ctrl+Alt+B brings it back.",
+			about = "Classic Workspaces Sidebar. Hide closes it. Use Workspaces: toggle sidebar to bring it back.",
 			view = view_mod.build(model.seen_from(model.snapshot(cx), tab_id)),
 			target = target,
 			dir = "left",
@@ -160,7 +156,14 @@ local function open(cx: WindowCx, tab_id: number)
 	end
 end
 local function ensure_pinned(cx: WindowCx)
-	if not tern.kv.get("pinned") then
+	if tern.kv.get("pinned") then
+		tern.kv.set("pinned", nil)
+		for _, pane in mine(cx) do
+			cx.layout:close(pane)
+		end
+		model.invalidate()
+	end
+	if not tern.kv.get("classicPinned") then
 		return
 	end
 	model.deduplicate_sidebars(cx)
@@ -263,7 +266,8 @@ local function pick_project(cx: WindowCx)
 		elseif ev.key == "omp" or ev.key == "shell" then
 			close_project()
 			local ok, reason = pcall(function()
-				c.layout:new_tab({ cwd = path, command = if ev.key == "omp" then "omp" else nil }, { focus = true })
+				local omp = if c.hosts:current().kind == "remote" then 'PATH="$HOME/.local/bin:$PATH" exec omp' else "omp"
+				c.layout:new_tab({ cwd = path, command = if ev.key == "omp" then omp else nil }, { focus = true })
 			end)
 			if not ok then
 				c:toast("error", "Could not open " .. path, tostring(reason))
@@ -316,6 +320,8 @@ local function pick_project(cx: WindowCx)
 	end
 	browse(cx, start)
 end
+
+require("./agents")(pick_project)
 
 -- Worktrees -----------------------------------------------------------------
 -- Menus and flows mirror herdr: create from the repo's main checkout, open any
@@ -523,19 +529,16 @@ local function find_attention_tab(cx: WindowCx): (number?, number?)
 	return nil, nil
 end
 
---- Turn the rail off — close the canvas of every tab and clear `pinned`, so new tabs stop
---- getting one — or back on: pin it and mount it on the tab the window is on. One
---- implementation behind the command, the status segment and the rail's own Hide badge.
 local function toggle_sidebar(cx: WindowCx)
 	local panes = mine(cx)
-	if tern.kv.get("pinned") or #panes > 0 then
-		tern.kv.set("pinned", nil)
+	if tern.kv.get("classicPinned") or #panes > 0 then
+		tern.kv.set("classicPinned", nil)
 		for _, p in panes do
 			cx.layout:close(p)
 		end
 		model.invalidate()
 	else
-		tern.kv.set("pinned", true)
+		tern.kv.set("classicPinned", true)
 		opening = false
 		painted = {}
 		ensure_pinned(cx)
@@ -547,7 +550,6 @@ tern.command({
 	id = "toggle",
 	title = "Workspaces: toggle sidebar",
 	icon = "sidebar",
-	keys = { "ctrl+alt+b" },
 	run = toggle_sidebar,
 })
 tern.command({ id = "new", title = "Workspaces: new", icon = "plus", run = function(cx)
@@ -739,22 +741,6 @@ tern.command({
 		end
 	end,
 })
-
--- Native chrome status line segment (pure formatter, reads cached snapshot)
-local chrome_snapshot: ManagedSession? = nil
-
-tern.chrome.status(function(_pane: StatusPaneInfo): { StatusSegment }?
-	if not chrome_snapshot then
-		return nil
-	end
-	local seg: StatusSegment = {
-		text = " ▸ " .. chrome_snapshot.name,
-		icon = "sidebar",
-		tone = "accent",
-		command = "plugin.workspaces-sidebar.toggle",
-	}
-	return { seg }
-end)
 
 -- El click derecho no existe en las vistas de un plugin: el menú de una fila es un
 -- picker nativo de Tern, abierto por el botón "⋯" o con doble click en la fila.
@@ -1268,14 +1254,6 @@ local function paint_tick(cx: WindowCx?)
 	model.invalidate()
 	pcall(model.auto_close_empty_tabs, cx)
 	pcall(ensure_pinned, cx)
-
-	-- Update the chrome snapshot for the pure status formatter
-	local ok, cur = pcall(function() return cx.sessions:current() end)
-	local new_name = if ok and cur then cur.name else nil
-	if new_name and (not chrome_snapshot or chrome_snapshot.name ~= new_name) then
-		chrome_snapshot = cur
-		tern.chrome.refresh()
-	end
 
 	pcall(refresh, cx)
 	slow("paint")

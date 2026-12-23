@@ -1,10 +1,9 @@
 # workspaces-sidebar
 
-A sidebar for Tern that lists every session as a workspace, its tabs underneath, the git
-counters of each checkout, and the state of the agent running in each tab. It works like
-herdr's workspaces and aside: one row per workspace, its tabs nested, and the agent's state
-on the row. A small runtime next to it gives omp, Claude Code and Codex the same agent
-commands herdr has (`list`, `get`, `read`, `wait`, `prompt`, `start`).
+Version 0.5.0 shows **Agents** below Tern's vertical tabs by default.
+Browse hosts, projects, tab leads, and workers without
+opening the classic Workspaces sidebar. The runtime keeps its agent commands
+(`list`, `get`, `read`, `wait`, `prompt`, `start`), badges, and notification sounds.
 
 ## Install
 
@@ -23,36 +22,59 @@ tern plugin link ~/src/tern-workspaces-sidebar
 tern plugin reload
 ```
 
-Either way, `tern plugin list` shows the plugin as `ready`, and the sidebar appears in the tab
-you are on. A linked copy reads the source in place, so an edit shows up on the next
-`tern plugin reload`; an installed copy is a normal plugin folder under Tern's plugins
-directory.
+`tern plugin list` shows the plugin as `ready`. Choose **Vertical tabs** in the command
+palette to use **Agents**. A linked copy reads the source in place; reload the plugin after
+an edit. An installed copy lives in Tern's plugins directory.
+
+Agents is included. If you used the standalone worker-switch plugin, disable that copy to
+avoid duplicate panels. No separate installation or patch is needed.
+
+## Using Agents
+
+The tree groups agents by host, then project, then each tab's lead and its workers.
+Projects use the lead's full working directory on that host, not a Git lookup.
+Tabs in the same folder share a project heading but keep separate leads and worker lists.
+Workers stay with their lead even when they use another checkout.
+
+Use the arrows to fold each host, project, or lead's workers independently.
+Click a task title to focus that chat at full size.
+Drag the divider above **Agents** to resize the panel. Tern saves its position when you
+release it. Double-click the divider to restore automatic sizing.
+
+- `Ctrl+Alt+J` opens Tern's searchable picker for the current tab's agents.
+- `Ctrl+Alt+L` returns to the lead.
+- `Shift+Command+Return` restores the split layout from a full-size chat.
+
+The first agent in the split layout is the default lead. To choose another, focus its pane
+and run **Set current pane as lead** in the command palette. The choice lasts until the
+tab closes or the plugin reloads.
+
+The worker list comes from the tab's split layout, not process ancestry.
+Keep unrelated agents in separate tabs. Subagents without their own Tern pane do not appear.
 
 ## Open a project in OMP or a terminal
 
 Install this fork on the computer running the Tern window and on each remote host
 you browse. Each host lists its own folders.
 
-1. Click **+** beside the workspace name.
-2. Type to filter the current folder. Click a folder to enter it or the up arrow to go
-   to its parent. Changing folders clears the search.
+1. Click **+** beside a host to browse its folders.
+2. Type to filter the current folder. Click a folder to enter it.
 3. Check the folder name at the bottom. Click **Open OMP** or **Terminal** to open a
    new tab there. Both buttons stay visible while you search or scroll.
 
 Press Escape to cancel without opening a tab.
 
-## Using the sidebar
+## Classic Workspaces sidebar
 
-The sidebar is a canvas pane on the left of the tab. It draws one row per session and one row
-per tab under it, with the working directory and the branch counters. A click on a session row
-folds it. The `...` button on the row, or a double click, opens its menu: open the workspace,
-rename it, close the group, and the worktree actions.
+The classic sidebar is optional and closed by default. Open or close it explicitly with
+**Workspaces: toggle sidebar** in the command palette. It has no default keyboard shortcut
+or status-bar toggle.
 
-To hide or show the sidebar, use the `Hide` badge at its bottom, the key `Ctrl+Alt+B`, or the
-`Workspaces: toggle sidebar` command in the palette. For another key, add it to `keybinds` in
-`%APPDATA%\Tern\settings.json`.
+The classic sidebar lists sessions and their tabs, working directories, and branch counters.
+Click a session row to fold it. Its `...` button, or a double-click, opens the workspace menu
+with rename, close, and worktree actions.
 
-## Badges
+## Classic sidebar badges
 
 | Badge | Meaning |
 | --- | --- |
@@ -75,8 +97,8 @@ working, `1✓` one finished turn nobody has seen.
 
 ## Agent runtime
 
-The badges come from a small daemon (`runtime/`, Node) that keeps one state per agent pane. It
-starts on its own the first time the sidebar needs it, keeps its files outside Tern's config
+Agent states come from a small daemon (`runtime/`, Node) that keeps one state per agent pane. It
+starts on its own the first time the plugin needs it, keeps its files outside Tern's config
 (`%LOCALAPPDATA%\tern-agent-runtime\<hash>`, `~/Library/Application Support/...` on macOS,
 `$XDG_DATA_HOME/...` on Linux) and stops with nothing to clean up. Where each state comes from
 follows herdr:
@@ -150,7 +172,7 @@ in [`sounds/LICENSE`](sounds/LICENSE).
 
 ## Worktrees
 
-When the working directory of a session is a git checkout, the sidebar labels it, and its menu
+When the working directory of a session is a git checkout, the classic sidebar labels it, and its menu
 creates, opens and deletes worktrees. A new checkout lands next to the repository, as
 `<repo>-<branch-leaf>`. Deleting a worktree never deletes the branch. The sidebar finds each
 checkout and its branch by reading the files git keeps (`.git`, `commondir`, `HEAD`), as herdr

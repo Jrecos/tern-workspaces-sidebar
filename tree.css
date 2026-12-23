@@ -1,0 +1,393 @@
+.ws-tree {
+    box-sizing: border-box;
+    container-type: inline-size;
+    width: 100%;
+    min-width: 0;
+    padding: 4px;
+    color: var(--t1);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1;
+}
+
+.ws-grip {
+    position: relative;
+    height: 12px;
+    cursor: row-resize;
+    user-select: none;
+}
+
+.ws-grip::before,
+.ws-grip::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+}
+
+.ws-grip::before {
+    top: 5px;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--l2);
+}
+
+.ws-grip::after {
+    top: 4px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--t3);
+}
+
+.ws-grip:hover::after,
+.ws-grip:active::after {
+    background: var(--accent);
+}
+
+.ws-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    margin: 0;
+    padding: 0 6px;
+    color: var(--t3);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.ws-icon,
+.ws-chevron,
+.ws-state {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 14px;
+    width: 14px;
+    height: 14px;
+}
+
+.ws-scroll {
+    --available: max(72px, 100vh - 240px);
+    max-height: min(60vh, var(--available));
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* Tern accepts class changes but forbids inline styles. Compose the divider's Y in CSS pixels. */
+.ws-y1    { --y1: 1px; }
+.ws-y2    { --y2: 2px; }
+.ws-y4    { --y4: 4px; }
+.ws-y8    { --y8: 8px; }
+.ws-y16   { --y16: 16px; }
+.ws-y32   { --y32: 32px; }
+.ws-y64   { --y64: 64px; }
+.ws-y128  { --y128: 128px; }
+.ws-y256  { --y256: 256px; }
+.ws-y512  { --y512: 512px; }
+.ws-y1024 { --y1024: 1024px; }
+.ws-y2048 { --y2048: 2048px; }
+
+.ws-sized .ws-scroll {
+    --divider: calc(var(--y1, 0px) + var(--y2, 0px) + var(--y4, 0px) + var(--y8, 0px)
+        + var(--y16, 0px) + var(--y32, 0px) + var(--y64, 0px) + var(--y128, 0px)
+        + var(--y256, 0px) + var(--y512, 0px) + var(--y1024, 0px) + var(--y2048, 0px));
+    /* Below the grip's top: grip 12, heading 28, padding 4, Tern's bottom inset 10. */
+    height: clamp(72px, 100vh - var(--divider) - 54px, var(--available));
+    max-height: none;
+}
+
+.ws-group {
+    min-width: 0;
+    margin: 0 0 8px;
+}
+
+.ws-header,
+.ws-tab-header {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.ws-header {
+    gap: 4px;
+    border-radius: var(--r-chip);
+    background: var(--fill-1);
+}
+
+.ws-add,
+.ws-fold,
+.ws-project,
+.ws-toggle,
+.ws-row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--r-chip);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.ws-add {
+    flex: 0 0 26px;
+    justify-content: center;
+    height: 26px;
+    padding: 0;
+    color: var(--t1);
+    background: var(--accent-tint-strong);
+    box-shadow: inset 0 0 0 1px var(--accent-ring);
+}
+
+.ws-fold {
+    flex: 1;
+    height: 28px;
+    color: var(--t1);
+    font-size: 13px;
+    font-weight: 550;
+}
+
+.ws-project.ws-active .ws-name {
+    color: var(--t1);
+}
+
+.ws-machine,
+.ws-folder {
+    color: var(--t2);
+}
+
+.ws-chevron {
+    color: var(--t3);
+}
+
+.ws-name,
+.ws-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ws-counts,
+.ws-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.ws-counts {
+    flex-shrink: 0;
+    gap: 6px;
+    color: var(--t2);
+    font-family: var(--mono);
+    font-size: 11px;
+}
+
+.ws-row .ws-counts {
+    gap: 3px;
+    padding: 2px 5px;
+    border-radius: var(--r-chip);
+    background: var(--fill-2);
+    font-size: 10px;
+}
+
+.ws-ref {
+    flex-shrink: 0;
+    color: var(--t3);
+    font-family: var(--mono);
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.ws-symbol,
+.ws-symbol .ico {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+}
+
+.ws-project-group {
+    min-width: 0;
+    margin-top: 2px;
+    margin-left: 12px;
+}
+
+.ws-project {
+    height: 26px;
+    gap: 4px;
+    color: var(--t2);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ws-tab {
+    min-width: 0;
+    margin-left: 8px;
+}
+
+.ws-toggle {
+    flex: 0 0 20px;
+    justify-content: center;
+    height: 26px;
+    padding: 0;
+}
+
+.ws-singleton {
+    padding-left: 20px;
+}
+
+.ws-row {
+    position: relative;
+    height: 26px;
+}
+
+.ws-lead {
+    flex: 1;
+}
+
+.ws-title {
+    display: block;
+    line-height: 18px;
+}
+
+.ws-lead .ws-title {
+    font-weight: 500;
+}
+
+.ws-worker {
+    padding-left: 46px;
+    color: var(--t2);
+}
+
+.ws-worker::before,
+.ws-worker::after {
+    position: absolute;
+    content: '';
+    pointer-events: none;
+}
+
+.ws-worker::before {
+    left: 30px;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid var(--l2);
+}
+
+.ws-worker:last-child::before {
+    bottom: 50%;
+}
+
+.ws-worker::after {
+    left: 30px;
+    top: 50%;
+    width: 10px;
+    height: 1px;
+    background: var(--l2);
+}
+
+.ws-state {
+    color: var(--t3);
+}
+
+.ws-idle .ws-state {
+    box-sizing: border-box;
+    flex-basis: 6px;
+    width: 6px;
+    height: 6px;
+    margin: 0 4px;
+    background: var(--t3);
+    border-radius: 50%;
+}
+
+.ws-working .ws-state,
+.ws-count.ws-working {
+    color: var(--live-ink);
+}
+
+.ws-waiting_input .ws-state,
+.ws-count.ws-waiting_input,
+.ws-counts.ws-waiting_input {
+    color: var(--warn-ink);
+}
+
+.ws-add:hover {
+    background: var(--fill-2);
+}
+
+.ws-fold:hover,
+.ws-project:hover,
+.ws-toggle:hover,
+.ws-row:hover {
+    background: var(--fill-2);
+}
+
+.ws-add:active,
+.ws-fold:active,
+.ws-project:active,
+.ws-toggle:active,
+.ws-row:active {
+    background: var(--row-press);
+}
+
+.ws-current,
+.ws-current:hover,
+.ws-current:active {
+    color: var(--t1);
+    background: var(--accent-tint-strong);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.ws-add:focus-visible,
+.ws-fold:focus-visible,
+.ws-project:focus-visible,
+.ws-toggle:focus-visible,
+.ws-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+@container (max-width: 272px) {
+    .ws-fold,
+    .ws-row {
+        gap: 4px;
+    }
+
+    .ws-row {
+        font-size: 12px;
+    }
+
+    .ws-project-group {
+        margin-left: 8px;
+    }
+
+    .ws-tab {
+        margin-left: 6px;
+    }
+
+    .ws-worker {
+        padding-left: 42px;
+    }
+
+    .ws-worker::before,
+    .ws-worker::after {
+        left: 26px;
+    }
+
+    .ws-row .ws-counts {
+        padding: 2px 3px;
+    }
+}
+

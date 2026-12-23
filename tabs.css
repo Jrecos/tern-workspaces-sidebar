@@ -1,0 +1,64 @@
+#sidebar .tn-vt > .tn-vt-host {
+    border-radius: var(--r-chip);
+    background: var(--fill-1);
+}
+
+#sidebar .tn-vt .tn-vt-host-name {
+    min-width: 0;
+    flex-shrink: 1;
+}
+
+#sidebar .tn-vt .tn-vt-host-name > .nm {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#sidebar .tn-vt .tn-vt-host-st:not(:empty),
+#sidebar .tn-vt .nav-head > .n,
+#sidebar .tn-vt .nav-row .meta.keys > .hint {
+    flex-shrink: 0;
+    padding: 1px 4px;
+    border-radius: var(--r-chip);
+    background: var(--fill-2);
+    color: var(--t2);
+    font-family: var(--mono);
+    font-size: 11px;
+}
+
+#sidebar .tn-vt > .nav-group > .nav-head > .lbl {
+    font-size: 12px;
+    font-weight: 550;
+}
+
+#sidebar .tn-vt > .g-sp-cur > .nav-head > .lbl {
+    color: var(--t1);
+}
+
+#sidebar .tn-vt .nav-row {
+    border-radius: var(--r-chip);
+    font-size: 13px;
+}
+
+#sidebar .tn-vt .nav-row:hover {
+    background: var(--fill-2);
+}
+
+#sidebar .tn-vt .nav-row:active {
+    background: var(--row-press);
+}
+
+#sidebar .tn-vt .nav-row.on {
+    background: var(--accent-tint-strong);
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+#sidebar .tn-vt .nav-row.on:hover {
+    background: color-mix(in srgb, var(--accent-tint-strong), var(--fill-2) 35%);
+}
+
+#sidebar .tn-vt .nav-row.on:active {
+    background: color-mix(in srgb, var(--accent-tint-strong), var(--row-press) 45%);
+}
+
