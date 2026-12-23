@@ -41,6 +41,51 @@
     font-size: 13px;
 }
 
+#sidebar .tn-vt .tn-dk-c:is([data-program=omp], [data-program=shell]):not([data-icon]) {
+    box-shadow: none;
+    color: var(--t2);
+
+    & > svg {
+        display: none;
+    }
+
+    & > .tn-dk-g, &:not(:has(.tn-dk-g))::before {
+        position: absolute;
+        inset: -3px -1px -1px -3px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: inherit;
+        font-size: 15px;
+    }
+
+    &[data-program=omp]:not(:has(.tn-dk-g))::before {
+        content: '󰚩';
+    }
+
+    &[data-program=shell]:not(:has(.tn-dk-g))::before {
+        content: '';
+    }
+
+    &::after {
+        right: -3px;
+        bottom: -3px;
+    }
+}
+
+#sidebar .tn-vt .nav-row.on .tn-dk-c.d0 {
+    color: var(--accent);
+}
+
+/* Keep status dots visible when the pane stack is folded. */
+#sidebar .tn-vt .tn-dk:not(:hover):has(.d0:is([data-program=omp], [data-program=shell]):not([data-icon])) .tn-dk-c:not(.d0) {
+    box-shadow: none;
+
+    & > *, &::before {
+        visibility: hidden;
+    }
+}
+
 #sidebar .tn-vt .nav-row:hover {
     background: var(--fill-2);
 }
