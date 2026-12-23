@@ -35,6 +35,13 @@ local function render(ui, model)
                 class = 'wp-icon', icon = if host.isLocal then 'laptop' else 'server', ['aria-hidden'] = 'true',
             })
             kit.el(header, 'name', 'span', {class = 'wp-title', text = host.name})
+            local total = 0
+            for _, folder in host.folders do total += #folder.tabs end
+            local tabs = kit.el(header, 'tabs', 'span', {
+                class = 'wp-total', title = tostring(total)..(if total == 1 then ' tab' else ' tabs'),
+            })
+            kit.el(tabs, 'icon', 'span', {class = 'wp-icon', icon = 'tabs-v', ['aria-hidden'] = 'true'})
+            kit.el(tabs, 'count', 'span', {text = tostring(total)})
             for _, folder in host.folders do
                 local count = #folder.tabs
                 local multiple = count > 1
@@ -56,7 +63,10 @@ local function render(ui, model)
                     ['aria-expanded'] = if multiple then (if folder.open then 'true' else 'false') else nil,
                     on = {click = function() ui.send(if multiple then folder.key else task.key, 'click', '') end},
                 })
-                kit.el(row, 'folder', 'span', {class = 'wp-icon wp-folder-icon', icon = 'folder', ['aria-hidden'] = 'true'})
+                kit.el(row, 'folder', 'span', {
+                    class = 'wp-icon wp-folder-icon', icon = if multiple and folder.open then 'folder-open' else 'folder',
+                    ['aria-hidden'] = 'true',
+                })
                 kit.el(row, 'name', 'span', {class = 'wp-title', text = folder.name})
                 cues(row, working, waiting)
                 if multiple then
