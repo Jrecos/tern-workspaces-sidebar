@@ -31,6 +31,10 @@ avoid duplicate panels. No separate installation or patch is needed.
 
 ## Using Agents
 
+Tab labels show the lead's project folder, or the focused pane's folder when no lead
+folder is known. This overrides custom tab labels while the plugin is active.
+**Agents** keeps the task titles so you can distinguish tabs in the same project.
+
 The tree groups agents by host, then project, then each tab's lead and its workers.
 Projects use the lead's full working directory on that host, not a Git lookup.
 Tabs in the same folder share a project heading but keep separate leads and worker lists.

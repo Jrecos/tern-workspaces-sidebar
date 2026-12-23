@@ -1,5 +1,9 @@
 return function(pickProject)
 	local leads = {}
+	local tabProjects = {}
+	tern.chrome.tab_title(function(tab)
+	    return tabProjects[tab.id] or (tab.cwd or ''):match('([^/]+)/*$')
+	end)
 	local status = {working = 'Working', idle = 'Idle', waiting_input = 'Needs you', exited = 'Exited'}
 
 	tern.on('tab_closed', function(ev)
@@ -141,6 +145,7 @@ return function(pickProject)
 	        bySession[session.id] = host
 	    end
 
+	    local projects, changed = {}, false
 	    for _, tab in cx.session:tabs() do
 	        local host = bySession[tab.session]
 	        if not host then continue end
@@ -165,6 +170,10 @@ return function(pickProject)
 	            table.insert(host.projects, project)
 	        end
 
+	        if path ~= '' then
+	            projects[tab.id] = project.name
+	            if tabProjects[tab.id] ~= project.name then changed = true end
+	        end
 	        local group = branch({
 	            key = string.format('t%.0f', tab.id), active = tab.id == active,
 	            waiting = 0, working = 0, workers = {},
@@ -190,6 +199,11 @@ return function(pickProject)
 	        table.insert(project.tabs, group)
 	    end
 	    branches, projectKeys, lastFocus = nodes, paths, current
+	    for id in tabProjects do
+	        if not projects[id] then changed = true break end
+	    end
+	    tabProjects = projects
+	    if changed then tern.chrome.refresh() end
 	    if #hosts == 0 then
 	        if mounted then tern.ui.unmount('agents') end
 	        mounted = false
