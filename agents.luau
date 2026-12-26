@@ -337,7 +337,7 @@ return function(pickProject)
 	    for _, entry in groups do
 	        local group = entry.group
 	        local previous = branches[group.key]
-	        if group.live and not (previous and previous.live) then group.open = true end
+	        if group.live ~= (previous and previous.live) then group.open = group.live == true end
 	    end
 	    branches, projectKeys, lastFocus = nodes, paths, current
 	    projectFolds, projectTabs, agentPanes = folds, tabsByKey, panesByKey
