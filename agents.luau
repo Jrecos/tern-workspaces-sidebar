@@ -1,5 +1,6 @@
 local lineage = require('./lineage')
 local tray = require('./tray')
+local preview = require('./worker-preview')
 
 return function(pickProject)
 	local parents, cards, watching, sessions = {}, {}, {}, {}
@@ -143,10 +144,10 @@ return function(pickProject)
 	        node.open = not node.open
 	    else
 	        local target = agentPanes[ev.key]
-	        if not target or not selectAgent(cx, target.pane) then
+	        if target and target.ref then
+	            preview.show(cx, target)
+	        elseif not target or not selectAgent(cx, target.pane) then
 	            cx:toast('info', 'This agent is no longer available')
-	        elseif target.ref and not tray.open(cx, target.pane, target.ref) then
-	            cx:toast('info', 'This task left the OMP tray')
 	        end
 	    end
 	    refresh(cx)
@@ -281,7 +282,7 @@ return function(pickProject)
 	            for _, card in cards[pane] or {} do
 	                if card.status == 'running' or card.status == 'queued' then group.live = true end
 	                local id = paneKey..'a'..card.ref
-	                panesByKey[id] = {pane = pane, ref = card.ref}
+	                panesByKey[id] = {pane = pane, host = host.host, file = file, ref = card.ref, status = card.status}
 	                table.insert(group.workers, {
 	                    key = id, title = card.ref, state = card.status, cwd = '', message = 'OMP task',
 	                })
