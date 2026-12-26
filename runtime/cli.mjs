@@ -79,6 +79,7 @@ function parseArgs(argv) {
         case 'json':
         case 'wait':
         case 'ansi':
+        case 'window-owned':
           if (inline !== null) throw usageError(`--${key} takes no value`);
           flags[key] = true;
           break;
@@ -301,7 +302,7 @@ export async function main(argv, deps = {}) {
     const { serve } = await lazy.server;
     const { createTern } = await lazy.ternMod;
     const tern = createTern({ binary: resolveTernBinary(flags['tern-bin']), window: flags.window });
-    const handle = await serve({ dataDir, tern });
+    const handle = await serve({ dataDir, tern, windowOwned: flags['window-owned'] });
     // serve() resolves with a live handle; keep this process alive as the
     // daemon. Never return to the exit path: process.exit() in the entry
     // would kill the freshly created server (main's bug, 2026-10-13).
@@ -319,6 +320,7 @@ export async function main(argv, deps = {}) {
     // Propagate pane-access flags so the spawned daemon reaches the same
     // window/tern binary the user invoked with.
     const spawnArgs = [];
+    if (flags['window-owned']) spawnArgs.push('--window-owned');
     if (flags.window !== undefined) spawnArgs.push('--window', flags.window);
     if (flags['tern-bin'] !== undefined) spawnArgs.push('--tern-bin', flags['tern-bin']);
     const { spawned, ready, elapsedMs, error } = await ensureDaemon({

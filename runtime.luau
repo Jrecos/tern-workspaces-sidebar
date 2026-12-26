@@ -554,7 +554,7 @@ function runtime.ensure(): boolean
 	if (now - last_ensure_ms) < ENSURE_COOLDOWN_MS then
 		return false
 	end
-	local argv = { "node", tern.plugin.dir .. "/runtime/cli.mjs", "ensure", "--data-dir", runtime.data_dir() }
+	local argv = { "node", tern.plugin.dir .. "/runtime/cli.mjs", "ensure", "--window-owned", "--data-dir", runtime.data_dir() }
 	last_ensure_ms = now
 	ensure_inflight = true
 	local ok = pcall(tern.process.run, argv, { timeout_ms = ENSURE_TIMEOUT_MS }, function()

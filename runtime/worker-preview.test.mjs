@@ -39,7 +39,7 @@ test('worker clicks replace one live preview, including failed and unavailable s
   const file = join(home, 'tray.jsonl');
   writeFileSync(file, recording(parent));
   const control = ['--control', join(home, 'socket')];
-  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, 'config') };
+  const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: join(home, 'config'), TERN_AGENT_RUNTIME_DIR: join(home, 'runtime') };
   for (const key of ['TERN_PANE', 'TERN_WINDOW_KEY', 'TERN_DAEMON_SOCKET']) delete env[key];
   const server = spawn('tern', ['serve', ...control, '--out', home], { env, cwd: home });
   t.after(() => { server.kill(); rmSync(home, { recursive: true, force: true }); });
