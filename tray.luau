@@ -28,13 +28,13 @@ function tray.read(cx, pane, previous)
     return table.move(previous, 1, count, 1, {})
 end
 
-function tray.open(cx, pane, ref)
+function tray.retry(cx, pane, ref)
     local node = dockTray(cx, pane)
     if not node then return false end
     for _, child in node.c or {} do
         local p = child.p
-        if p and p.role == 'omp.tray.card' and p.item == 'agent' and p.ref == ref then
-            cx.session:event(pane, {ev = 'action', id = node.id, act = 'tray.open', value = ref})
+        if p and p.role == 'omp.tray.card' and p.item == 'agent' and p.ref == ref and p.status == 'failed' then
+            cx.session:event(pane, {ev = 'action', id = node.id, act = 'tray.retry', value = ref})
             return true
         end
     end
