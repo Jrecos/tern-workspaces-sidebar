@@ -3,10 +3,11 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync, utimesSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "./server.mjs";
+import { request } from "./client.mjs";
 
 const SHELL = { pane: 0, child: { pid: 1, name: "powershell.exe", argv: [] }, group: 1, foreground: { pid: 1, name: "powershell.exe", argv: [] } };
 const OMP = { pane: 0, child: { pid: 1, name: "powershell.exe", argv: [] }, group: 9, foreground: { pid: 9, name: "omp.exe", argv: [] } };
@@ -35,6 +36,98 @@ async function withDaemon(tern, fn, opts = {}) {
 function lsOf(blocks) {
   return { sessions: [{ id: 1, tabs: [{ id: 2, blocks }] }], detached: [] };
 }
+
+describe("window runtime lifetime", () => {
+  it("releases the endpoint and lock when even the first window disappears before publishing", async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    await withDaemon(null, async ({ handle, dir }) => {
+      await handle.ingest();
+      assert.ok(existsSync(join(dir, "endpoint.json")));
+      now += 11000;
+      await handle.ingest();
+      assert.ok(!existsSync(join(dir, "endpoint.json")));
+      assert.ok(!existsSync(join(dir, "daemon.lock")));
+    }, { windowOwned: true });
+  });
+
+  it("allows a wake or reload gap and retires only after the last window goes silent", async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    await withDaemon({ list: async () => lsOf([]) }, async ({ handle, dir }) => {
+      const publish = (name) => {
+        const file = join(dir, `observation-${name}.json`);
+        writeFileSync(file, JSON.stringify({ v: 1, generation: name, seq: 1, agents: [] }));
+        utimesSync(file, now / 1000, now / 1000);
+      };
+      publish("a");
+      await handle.ingest();
+      now += 3600000;
+      await handle.ingest();
+      assert.ok(existsSync(join(dir, "endpoint.json")));
+      now += 4000;
+      publish("b");
+      await handle.ingest();
+      now += 12000;
+      await handle.ingest();
+      assert.ok(existsSync(join(dir, "endpoint.json")));
+      now += 5000;
+      await handle.ingest();
+      now += 11000;
+      await handle.ingest();
+      assert.ok(!existsSync(join(dir, "endpoint.json")));
+    }, { windowOwned: true });
+  });
+
+  it("keeps an open CLI read alive while the last window closes", async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    const started = Promise.withResolvers();
+    const reading = Promise.withResolvers();
+    const tern = { capture() { started.resolve(); return reading.promise; } };
+    await withDaemon(tern, async ({ handle, dir }) => {
+      handle.state.claim({ pane_id: 601, agent: "omp", launch_id: "read601" });
+      const result = request(dir, "read", { target: 601 });
+      await Promise.race([started.promise, result]);
+      await handle.ingest();
+      now += 30000;
+      try {
+        await handle.ingest();
+      } finally {
+        reading.resolve({ text: "response" });
+      }
+      assert.equal((await result).read.text, "response");
+      await handle.ingest();
+      now += 11000;
+      await handle.ingest();
+      assert.ok(!existsSync(join(dir, "endpoint.json")));
+    }, { windowOwned: true });
+  });
+
+  it("limits failed listings to the discovery cadence and keeps manual servers running", async (t) => {
+    let now = Date.now();
+    t.mock.method(Date, "now", () => now);
+    let attempts = 0;
+    const tern = {
+      async list() {
+        if (++attempts === 1) throw new Error("Tern unavailable");
+        return lsOf([]);
+      },
+    };
+    await withDaemon(tern, async ({ handle, dir }) => {
+      await handle.ingest();
+      now += 250;
+      await handle.ingest();
+      assert.equal(attempts, 1);
+      now += 1750;
+      await handle.ingest();
+      assert.equal(attempts, 2);
+      now += 60000;
+      await handle.ingest();
+      assert.ok(existsSync(join(dir, "endpoint.json")));
+    }, { discoveryMs: 2000 });
+  });
+});
 
 describe("remote agents between window updates", () => {
   it("keeps an idle agent absent from local discovery until the window drops it", async () => {

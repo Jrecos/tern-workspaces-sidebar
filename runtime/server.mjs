@@ -268,6 +268,7 @@ export async function serve({
   tern = null,
   pollMs = POLL_MS,
   discoveryMs = DISCOVERY_MS,
+  windowOwned = false,
   classify = null,
   playChime = defaultPlayChime,
   detection: detectionEnabled = true,
@@ -487,9 +488,9 @@ export async function serve({
   // cycles in between reuse that keep set, so a native only discovery sees is
   // never swept by a cycle that did not look.
   let lastDiscovery = { at: -Infinity, keep: null };
-  function discoveryDue(now) {
-    return now - lastDiscovery.at >= discoveryMs;
-  }
+  let lastAttempt = -Infinity;
+  let withoutWindowSince = null;
+  let activeRequests = 0;
   let ingesting = false; // single-flight: overlapping ticks skip, never pile up
   async function ingest() {
     if (ingesting) {
@@ -501,6 +502,13 @@ export async function serve({
       stats.ingestRuns += 1;
       const now = Date.now();
       const entries = await listObservations(dataDir);
+      if (windowOwned && !activeRequests && !entries.some(({ mtimeMs }) => Math.abs(now - mtimeMs) <= OBS_FRESH_MS)) {
+        // Give a resuming window two heartbeats to publish after sleep.
+        withoutWindowSince ??= now;
+        if (now - withoutWindowSince >= 2 * HEARTBEAT_MS) await close();
+        return;
+      }
+      withoutWindowSince = null;
       const unionKeep = new Set();
       let freshStreams = 0;
       let allEmptyFresh = true;
@@ -548,7 +556,7 @@ export async function serve({
         if (file.keep.length > 0) allEmptyFresh = false;
         for (const p of file.keep) unionKeep.add(p);
       }
-      if (tern && typeof tern.list === "function" && !discoveryDue(now)) {
+      if (tern && typeof tern.list === "function" && now - lastAttempt < discoveryMs) {
         // Between discoveries: the last answer still stands for the sweep while
         // it is fresh, exactly as a fresh observation stream would.
         if (lastDiscovery.keep && now - lastDiscovery.at <= OBS_FRESH_MS) {
@@ -557,6 +565,7 @@ export async function serve({
           for (const p of lastDiscovery.keep) unionKeep.add(p);
         }
       } else if (tern && typeof tern.list === "function") {
+        lastAttempt = now;
         const d = await discover();
         if (d.lsFresh) {
           const keep = new Set([...d.lsPanes, ...d.agentObs.map((b) => b.pane)]);
@@ -596,7 +605,7 @@ export async function serve({
     }
   }
 
-  async function dispatch(method, params) {
+  async function dispatch(method, params, signal) {
     switch (method) {
       case "claim":
         return state.claim(params ?? {});
@@ -617,7 +626,7 @@ export async function serve({
         if (typeof cmds[method] !== "function") {
           throw new RuntimeError("unknown_method", `unknown method ${method}`);
         }
-        return cmds[method](params ?? {});
+        return cmds[method](params ?? {}, signal);
       }
       default:
         throw new RuntimeError("unknown_method", `unknown method ${method}`);
@@ -645,11 +654,18 @@ export async function serve({
       sendJson(res, 403, { ok: false, error: { code: "forbidden", message: "bad token" } });
       return;
     }
+    const pending = body?.method === "wait" || body?.method === "prompt" ? new AbortController() : null;
+    activeRequests += 1;
+    res.once("close", () => {
+      activeRequests -= 1;
+      if (!res.writableFinished) pending?.abort();
+    });
     try {
-      const result = await dispatch(body?.method, body?.params);
+      const result = await dispatch(body?.method, body?.params, pending?.signal);
       if (["claim", "report", "release"].includes(body?.method)) await persist();
       sendJson(res, 200, { ok: true, result: result ?? null });
     } catch (err) {
+      if (res.destroyed) return;
       const code = err instanceof RuntimeError ? err.code : "internal";
       sendJson(res, 200, { ok: false, error: { code, message: err?.message ?? String(err) } });
     }
@@ -687,9 +703,10 @@ export async function serve({
     process.removeListener("SIGINT", onSignal);
     process.removeListener("SIGTERM", onSignal);
     await new Promise((r) => server.close(r));
-    // Remove endpoint so a stale port is never trusted after graceful stop.
+    await writeTail;
+    const endpoint = join(dataDir, "endpoint.json");
     try {
-      await fsp.unlink(join(dataDir, "endpoint.json"));
+      if ((await readJsonFile(endpoint)).token === token) await fsp.unlink(endpoint);
     } catch {}
     await releaseLock(dataDir, ticket).catch(() => {});
   }

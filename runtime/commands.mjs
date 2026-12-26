@@ -115,8 +115,9 @@ function getChecked(state, target) {
   }
 }
 
-async function waitLoop(state, clock, target, pin, wanted, deadlineMs) {
+async function waitLoop(state, clock, target, pin, wanted, deadlineMs, signal) {
   for (;;) {
+    signal?.throwIfAborted();
     const remaining = deadlineMs - clock.now();
     if (!(remaining > 0)) {
       const recheck = getChecked(state, target);
@@ -260,7 +261,7 @@ export function createCommands({ state, tern, dataDir, clock } = {}) {
     };
   }
 
-  async function wait(params = {}) {
+  async function wait(params = {}, signal) {
     const { target } = params;
     const wanted = normalizeUntil(params.until);
     const timeout = normalizeTimeout(params.timeout);
@@ -268,11 +269,11 @@ export function createCommands({ state, tern, dataDir, clock } = {}) {
     const pin = pinOf(first);
     if (wanted.includes(first.agent_status)) return { type: 'agent_info', agent: first };
     const deadlineMs = timeout === undefined ? Number.POSITIVE_INFINITY : clk.now() + timeout;
-    const matched = await waitLoop(state, clk, target, pin, wanted, deadlineMs);
+    const matched = await waitLoop(state, clk, target, pin, wanted, deadlineMs, signal);
     return { type: 'agent_info', agent: matched };
   }
 
-  async function prompt(params = {}) {
+  async function prompt(params = {}, signal) {
     // The total --timeout budget starts BEFORE send: paste/transport delays
     // consume the same deadline the settled wait uses.
     const acceptedAt = clk.now();
@@ -325,6 +326,7 @@ export function createCommands({ state, tern, dataDir, clock } = {}) {
       const gateStart = clk.now();
       const gateDeadline = gateStart + Math.min(Math.max(0, deadlineMs - gateStart), PROMPT_GATE_MS);
       while (clk.now() < gateDeadline) {
+        signal?.throwIfAborted();
         await clk.sleep(Math.min(POLL_MS, Math.max(1, gateDeadline - clk.now())));
         const cur = getChecked(state, target);
         checkPin(cur, pin, target);
@@ -356,7 +358,7 @@ export function createCommands({ state, tern, dataDir, clock } = {}) {
         );
       }
     }
-    const matched = await waitLoop(state, clk, target, pin, wanted, deadlineMs);
+    const matched = await waitLoop(state, clk, target, pin, wanted, deadlineMs, signal);
     return { type: 'agent_prompted', agent: matched };
   }
 
