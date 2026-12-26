@@ -144,6 +144,16 @@ async function rejectsCode(promise, code) {
 }
 
 describe('wait', () => {
+  it('stops polling when the client disconnects before its deadline', async () => {
+    const controller = new AbortController();
+    const clock = makeClock();
+    const state = makeState([agentFixture({ agent_status: 'working' })]);
+    const { wait } = createCommands({ state, tern: makeTern(), dataDir: '/tmp/rt', clock });
+    const pending = wait({ target: 'scout', timeout: 1000 }, controller.signal);
+    controller.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+  });
+
   it('matches idle immediately under default until without sleeping', async () => {
     const clock = makeClock();
     const state = makeState([agentFixture({ agent_status: 'idle' })]);
