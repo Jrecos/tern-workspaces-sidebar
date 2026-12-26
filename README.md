@@ -60,7 +60,8 @@ composer but can clear a draft first.
 Workspaces Sidebar 0.9.0 uses stock Tern 1.0.4. The plugin styles the focused
 worker pane, including workers opened from OMP's tray. It doesn't create a
 split, start another process or read transcript files. OMP decides which
-workers are available. Groups with only finished tasks start collapsed.
+workers are available. The group opens when work starts and collapses when
+no tasks are running or queued. Click the arrow to reopen finished tasks.
 
 Run `node --test runtime/worker-summon.test.mjs` with `tern` on `PATH` to
 check sidebar navigation in an isolated headless window.
