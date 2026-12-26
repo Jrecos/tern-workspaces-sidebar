@@ -1,10 +1,11 @@
+local lineage = require('./lineage')
+local tray = require('./tray')
+
 return function(pickProject)
-	local leads = {}
+	local parents, cards, watching, sessions = {}, {}, {}, {}
+	local timerPending = false
 	local status = {working = 'Working', idle = 'Idle', waiting_input = 'Needs you', exited = 'Exited'}
 
-	tern.on('tab_closed', function(ev)
-	    leads[ev.tab] = nil
-	end)
 
 	local function activeTab(cx)
 	    local pane = cx.session:focused()
@@ -20,8 +21,7 @@ return function(pickProject)
 	local function agentsInTab(cx, tab, agents)
 	    local layout = cx.session:layout(tab)
 	    local ordered = {}
-	    if not layout then return ordered, nil end
-	    local lead
+	    if not layout then return ordered end
 	    agents = agents or agentIndex(cx)
 	    local function visit(node)
 	        if not node then return end
@@ -29,7 +29,6 @@ return function(pickProject)
 	            local agent = agents[node.pane]
 	            if agent then
 	                table.insert(ordered, agent)
-	                if node.pane == leads[tab] then lead = agent end
 	            end
 	        else
 	            visit(node[1])
@@ -37,15 +36,7 @@ return function(pickProject)
 	        end
 	    end
 	    visit(layout.root)
-	    leads[tab] = if lead then lead.pane else nil
-	    return ordered, lead
-	end
-
-	local function focus(cx, tab, pane)
-	    cx.layout:focus(pane)
-	    if not leads[tab] then return end
-	    local layout = cx.session:layout(tab)
-	    if layout and layout.root and not layout.root.pane and not layout.zoomed then cx:action('zoom') end
+	    return ordered
 	end
 
 	local function snippet(text)
@@ -63,6 +54,21 @@ return function(pickProject)
 	local mounted, projectsMounted, pending = false, false, false
 	local localHost, nativeTabs
 	local refresh
+	local function scheduleTrayRead()
+	    if timerPending or not next(watching) then return end
+	    timerPending = true
+	    tern.timer(2000, function(cx)
+	        timerPending = false
+	        local changed = false
+	        for pane in watching do
+	            local nextCards = tray.read(cx, pane, cards[pane])
+	            if nextCards ~= cards[pane] then
+	                cards[pane], changed = nextCards, true
+	            end
+	        end
+	        if changed then refresh(cx) else scheduleTrayRead() end
+	    end)
+	end
 
 	local branches, projectKeys, projectFolds = {}, {}, {}
 	local tabKeys, paneKeys, projectTabs, agentPanes = {}, {}, {}, {}
@@ -88,7 +94,7 @@ return function(pickProject)
 	    for _, info in cx.session:tabs() do
 	        if info.id ~= tab then continue end
 	        if info.session ~= cx.sessions:current().id then cx.sessions:switch(info.session) end
-	        focus(cx, tab, pane)
+	        cx.layout:focus(pane)
 	        return true
 	    end
 	    return false
@@ -136,9 +142,11 @@ return function(pickProject)
 	    elseif node then
 	        node.open = not node.open
 	    else
-	        local pane = agentPanes[ev.key]
-	        if not pane or not selectAgent(cx, pane) then
+	        local target = agentPanes[ev.key]
+	        if not target or not selectAgent(cx, target.pane) then
 	            cx:toast('info', 'This agent is no longer available')
+	        elseif target.ref and not tray.open(cx, target.pane, target.ref) then
+	            cx:toast('info', 'This task left the OMP tray')
 	        end
 	    end
 	    refresh(cx)
@@ -190,11 +198,13 @@ return function(pickProject)
 	        bySession[session.id] = host
 	    end
 
+	    local groups, hostAgents, orderedPanes = {}, {}, {}
+	    local liveSessions, liveWatching = {}, {}
 	    for _, tab in cx.session:tabs() do
 	        local host = bySession[tab.session]
 	        if not host then continue end
-	        local ordered, lead = agentsInTab(cx, tab.id, agents)
-	        local path = normalizedPath((if lead and lead.cwd and lead.cwd ~= '' then lead.cwd else tab.cwd) or '')
+	        local ordered = agentsInTab(cx, tab.id, agents)
+	        local path = normalizedPath(tab.cwd or '')
 	        local identity = host.key..':'..path
 	        local key = projectKeys[identity] or paths[identity]
 	        if not key then
@@ -236,49 +246,91 @@ return function(pickProject)
 	        if tab.id == active then folder.active, projectHost.active = true, true end
 	        if #ordered == 0 then continue end
 
-	        local project = byPath[identity]
-	        if not project then
-	            project = branch({key = key, name = name, path = path, tabs = {}, active = false}, true)
-	            byPath[identity] = project
-	            table.insert(host.projects, project)
-	        end
-	        local group
-	        if lead then
-	            group = branch({key = tabKey, active = tab.id == active, waiting = 0, workers = {}}, false)
-	            table.insert(project.tabs, group)
-	        end
-	        if tab.id == active then
-	            host.active, project.active = true, true
-	            if current ~= lastFocus then
-	                host.open, project.open = true, true
-	                if lead and current ~= lead.pane and agents[current] then group.open = true end
-	            end
+	        local bucket = hostAgents[host]
+	        if not bucket then
+	            bucket = {}
+	            hostAgents[host] = bucket
 	        end
 	        for _, agent in ordered do
-	            local paneKey = paneKeys[agent.pane]
+	            local pane = agent.pane
+	            bucket[pane] = agent
+	            table.insert(orderedPanes, pane)
+	            local paneKey = paneKeys[pane]
 	            if not paneKey then
 	                nextPane += 1
 	                paneKey = 'p'..nextPane
 	            end
 	            livePaneKeys[agent.pane] = paneKey
-	            panesByKey[paneKey] = agent.pane
+	            panesByKey[paneKey] = {pane = pane}
 	            local row = {
 	                key = paneKey, title = agentTitle(cx, agent),
 	                cwd = agent.cwd or '', state = agent.state, current = agent.pane == current, message = snippet(agent.last_message),
 	            }
 	            if agent.state == 'working' then host.working += 1 end
-	            if agent.state == 'waiting_input' then
-	                host.waiting += 1
-	                if group then group.waiting += 1 end
+	            if agent.state == 'waiting_input' then host.waiting += 1 end
+	            local group = branch({key = 'g'..paneKey, active = row.current, lead = row, workers = {}, waiting = 0}, false)
+	            groups[pane] = {group = group, host = host, path = path, name = name, key = key}
+	            local file = agent.omp_session_file
+	            if not file or agent.state == 'exited' then continue end
+	            liveSessions[pane] = file
+	            local busy = agent.state == 'working'
+	            if busy then liveWatching[pane] = true end
+	            if sessions[pane] ~= file or busy ~= (watching[pane] == true) or (pane == current and current ~= lastFocus) then
+	                cards[pane] = tray.read(cx, pane, cards[pane])
 	            end
-	            if not group then
-	                table.insert(project.tabs, {key = paneKey, active = row.current, lead = row, workers = {}})
-	            elseif agent == lead then
-	                group.lead = row
-	            else
-	                table.insert(group.workers, row)
+	            for _, card in cards[pane] or {} do
+	                if card.status == 'running' or card.status == 'queued' then group.live = true end
+	                local id = paneKey..'a'..card.ref
+	                panesByKey[id] = {pane = pane, ref = card.ref}
+	                table.insert(group.workers, {
+	                    key = id, title = card.ref, state = card.status, cwd = '', message = 'OMP task',
+	                })
 	            end
 	        end
+	    end
+	    for pane in sessions do
+	        if not liveSessions[pane] then cards[pane] = nil end
+	    end
+	    sessions, watching = liveSessions, liveWatching
+	    scheduleTrayRead()
+	    parents = {}
+	    for _, bucket in hostAgents do
+	        for child, parent in lineage(bucket) do parents[child] = parent end
+	    end
+	    local cursor = current
+	    while cursor and parents[cursor] do
+	        cursor = parents[cursor]
+	        local ancestor = groups[cursor].group
+	        ancestor.active = true
+	        if current ~= lastFocus then ancestor.open = true end
+	    end
+	    for _, pane in orderedPanes do
+	        local entry = groups[pane]
+	        local group, host = entry.group, entry.host
+	        local parent = parents[pane]
+	        if parent then
+	            local owner = groups[parent].group
+	            table.insert(owner.workers, group)
+	            owner.live = true
+	            if group.lead.state == 'waiting_input' then owner.waiting += 1 end
+	        else
+	            local project = byPath[entry.key]
+	            if not project then
+	                project = branch({key = entry.key, name = entry.name, path = entry.path, tabs = {}, active = false}, true)
+	                byPath[entry.key] = project
+	                table.insert(host.projects, project)
+	            end
+	            if group.active then
+	                host.active, project.active = true, true
+	                if current ~= lastFocus then host.open, project.open = true, true end
+	            end
+	            table.insert(project.tabs, group)
+	        end
+	    end
+	    for _, entry in groups do
+	        local group = entry.group
+	        local previous = branches[group.key]
+	        if group.live and not (previous and previous.live) then group.open = true end
 	    end
 	    branches, projectKeys, lastFocus = nodes, paths, current
 	    projectFolds, projectTabs, agentPanes = folds, tabsByKey, panesByKey
@@ -320,8 +372,12 @@ return function(pickProject)
 	    end)
 	end
 
+	tern.on('pane_closed', function(ev)
+	    watching[ev.pane] = nil
+	    schedule()
+	end)
 	for _, event in {'window_start', 'focus', 'title', 'cwd', 'agent_state', 'agent_finished',
-	    'pane_created', 'pane_closed', 'tab_created', 'tab_closed', 'zoom_changed', 'session_ended'} do
+	    'pane_created', 'tab_created', 'tab_closed', 'zoom_changed', 'session_ended'} do
 	    tern.on(event, schedule)
 	end
 	schedule()
@@ -329,57 +385,36 @@ return function(pickProject)
 	local function switch(cx)
 	    local tab = activeTab(cx)
 	    if not tab then return end
-	    local ordered, lead = agentsInTab(cx, tab)
+	    local ordered = agentsInTab(cx, tab)
 	    if #ordered == 0 then
 	        cx:toast('info', 'No agents in this tab')
 	        return
 	    end
 	    local current, items = cx.session:focused(), {}
-	    local function add(agent, isLead)
+	    for _, agent in ordered do
 	        local detail = status[agent.state] or 'Unknown'
 	        local message = snippet(agent.last_message)
 	        if message ~= '' then detail ..= ' · '..message end
 	        table.insert(items, {
 	            label = agentTitle(cx, agent),
 	            detail = detail,
-	            group = if not lead then 'Agents' elseif isLead then 'Lead' else 'Workers · '..(#ordered - 1),
+	            group = if parents[agent.pane] then 'Workers' else 'Agents',
 	            current = agent.pane == current,
 	            pane = agent.pane,
 	        })
 	    end
-	    if lead then add(lead, true) end
-	    for _, agent in ordered do
-	        if agent ~= lead then add(agent, false) end
-	    end
-	    local expand = lead and #ordered > 1 and not cx.session:layout(tab).zoomed
 	    local function picked(item, _err, cx)
-	        if not cx or activeTab(cx) ~= tab then return end
-	        if not item then
-	            if expand and cx.session:focused() == current and cx.session:layout(tab).zoomed then
-	                cx:action('zoom')
-	            end
-	            return
-	        end
+	        if not item or not cx or activeTab(cx) ~= tab then return end
 	        local currentAgents = agentsInTab(cx, tab)
 	        for _, agent in currentAgents do
 	            if agent.pane == item.pane then
-	                focus(cx, tab, item.pane)
+	                cx.layout:focus(item.pane)
 	                return
 	            end
 	        end
 	        cx:toast('info', 'This worker left the tab')
 	    end
-	    local function show(cx)
-	        cx:pick({items = items, placeholder = 'Switch worker', icon = 'list', action = 'focus'}):next(picked)
-	    end
-	    if not expand then return show(cx) end
-	    -- The picker captures the old pane bounds if opened in the zoom callback.
-	    cx:action('zoom')
-	    tern.sleep(50):next(function(_, _, cx)
-	        if cx and activeTab(cx) == tab and cx.session:focused() == current and cx.session:layout(tab).zoomed then
-	            show(cx)
-	        end
-	    end)
+	    cx:pick({items = items, placeholder = 'Switch worker', icon = 'list', action = 'focus'}):next(picked)
 	end
 
 	tern.command({
@@ -389,32 +424,10 @@ return function(pickProject)
 
 	tern.command({
 	    id = 'lead', title = 'Return to lead', keys = {'ctrl+alt+l'},
-	    description = 'Focus the lead selected for this tab.',
+	    description = 'Focus the agent that launched this worker.',
 	    run = function(cx)
-	        local tab = activeTab(cx)
-	        if not tab then return end
-	        local _, lead = agentsInTab(cx, tab)
-	        if lead then focus(cx, tab, lead.pane) else cx:toast('info', 'No lead selected for this tab') end
-	    end,
-	})
-
-	tern.command({
-	    id = 'set-lead', title = 'Set current pane as lead',
-	    description = 'Group the other agents under this pane. Select the same lead again to ungroup.',
-	    run = function(cx)
-	        local tab = activeTab(cx)
-	        if not tab then return end
-	        local pane = cx.session:focused()
-	        local ordered, lead = agentsInTab(cx, tab)
-	        for _, agent in ordered do
-	            if agent.pane == pane then
-	                leads[tab] = if agent == lead then nil else pane
-	                refresh(cx)
-	                cx:toast('info', if agent == lead then 'Agents ungrouped' else 'Lead set for this tab')
-	                return
-	            end
-	        end
-	        cx:toast('info', 'Focus an agent first')
+	        local parent = parents[cx.session:focused()]
+	        if not parent or not selectAgent(cx, parent) then cx:toast('info', 'No linked lead for this pane') end
 	    end,
 	})
 
