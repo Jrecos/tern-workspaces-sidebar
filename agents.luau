@@ -37,11 +37,13 @@ return function(pickProject)
 	        end
 	    end
 	    visit(layout.root)
-	    return ordered, lead or ordered[1]
+	    leads[tab] = if lead then lead.pane else nil
+	    return ordered, lead
 	end
 
 	local function focus(cx, tab, pane)
 	    cx.layout:focus(pane)
+	    if not leads[tab] then return end
 	    local layout = cx.session:layout(tab)
 	    if layout and layout.root and not layout.root.pane and not layout.zoomed then cx:action('zoom') end
 	end
@@ -232,7 +234,7 @@ return function(pickProject)
 	            working = working, waiting = waiting,
 	        })
 	        if tab.id == active then folder.active, projectHost.active = true, true end
-	        if not lead then continue end
+	        if #ordered == 0 then continue end
 
 	        local project = byPath[identity]
 	        if not project then
@@ -240,15 +242,16 @@ return function(pickProject)
 	            byPath[identity] = project
 	            table.insert(host.projects, project)
 	        end
-	        local group = branch({
-	            key = tabKey, active = tab.id == active,
-	            waiting = 0, working = 0, workers = {},
-	        }, false)
-	        if group.active then
+	        local group
+	        if lead then
+	            group = branch({key = tabKey, active = tab.id == active, waiting = 0, workers = {}}, false)
+	            table.insert(project.tabs, group)
+	        end
+	        if tab.id == active then
 	            host.active, project.active = true, true
 	            if current ~= lastFocus then
 	                host.open, project.open = true, true
-	                if current ~= lead.pane and agents[current] then group.open = true end
+	                if lead and current ~= lead.pane and agents[current] then group.open = true end
 	            end
 	        end
 	        for _, agent in ordered do
@@ -263,13 +266,19 @@ return function(pickProject)
 	                key = paneKey, title = agentTitle(cx, agent),
 	                cwd = agent.cwd or '', state = agent.state, current = agent.pane == current, message = snippet(agent.last_message),
 	            }
-	            if agent.state == 'working' then group.working += 1 end
-	            if agent.state == 'waiting_input' then group.waiting += 1 end
-	            if agent == lead then group.lead = row else table.insert(group.workers, row) end
+	            if agent.state == 'working' then host.working += 1 end
+	            if agent.state == 'waiting_input' then
+	                host.waiting += 1
+	                if group then group.waiting += 1 end
+	            end
+	            if not group then
+	                table.insert(project.tabs, {key = paneKey, active = row.current, lead = row, workers = {}})
+	            elseif agent == lead then
+	                group.lead = row
+	            else
+	                table.insert(group.workers, row)
+	            end
 	        end
-	        host.working += group.working
-	        host.waiting += group.waiting
-	        table.insert(project.tabs, group)
 	    end
 	    branches, projectKeys, lastFocus = nodes, paths, current
 	    projectFolds, projectTabs, agentPanes = folds, tabsByKey, panesByKey
@@ -321,7 +330,7 @@ return function(pickProject)
 	    local tab = activeTab(cx)
 	    if not tab then return end
 	    local ordered, lead = agentsInTab(cx, tab)
-	    if not lead then
+	    if #ordered == 0 then
 	        cx:toast('info', 'No agents in this tab')
 	        return
 	    end
@@ -333,16 +342,16 @@ return function(pickProject)
 	        table.insert(items, {
 	            label = agentTitle(cx, agent),
 	            detail = detail,
-	            group = if isLead then 'Lead' else 'Workers · '..(#ordered - 1),
+	            group = if not lead then 'Agents' elseif isLead then 'Lead' else 'Workers · '..(#ordered - 1),
 	            current = agent.pane == current,
 	            pane = agent.pane,
 	        })
 	    end
-	    add(lead, true)
+	    if lead then add(lead, true) end
 	    for _, agent in ordered do
 	        if agent ~= lead then add(agent, false) end
 	    end
-	    local expand = #ordered > 1 and not cx.session:layout(tab).zoomed
+	    local expand = lead and #ordered > 1 and not cx.session:layout(tab).zoomed
 	    local function picked(item, _err, cx)
 	        if not cx or activeTab(cx) ~= tab then return end
 	        if not item then
@@ -380,28 +389,28 @@ return function(pickProject)
 
 	tern.command({
 	    id = 'lead', title = 'Return to lead', keys = {'ctrl+alt+l'},
-	    description = 'Focus the selected lead, or the first agent in layout order. This does not infer ancestry.',
+	    description = 'Focus the lead selected for this tab.',
 	    run = function(cx)
 	        local tab = activeTab(cx)
 	        if not tab then return end
 	        local _, lead = agentsInTab(cx, tab)
-	        if lead then focus(cx, tab, lead.pane) else cx:toast('info', 'No agents in this tab') end
+	        if lead then focus(cx, tab, lead.pane) else cx:toast('info', 'No lead selected for this tab') end
 	    end,
 	})
 
 	tern.command({
 	    id = 'set-lead', title = 'Set current pane as lead',
-	    description = 'Use this agent as the lead for this tab until the plugin reloads.',
+	    description = 'Group the other agents under this pane. Select the same lead again to ungroup.',
 	    run = function(cx)
 	        local tab = activeTab(cx)
 	        if not tab then return end
 	        local pane = cx.session:focused()
-	        local ordered = agentsInTab(cx, tab)
+	        local ordered, lead = agentsInTab(cx, tab)
 	        for _, agent in ordered do
 	            if agent.pane == pane then
-	                leads[tab] = pane
+	                leads[tab] = if agent == lead then nil else pane
 	                refresh(cx)
-	                cx:toast('info', 'Lead set for this tab')
+	                cx:toast('info', if agent == lead then 'Agents ungrouped' else 'Lead set for this tab')
 	                return
 	            end
 	        end

@@ -64,7 +64,7 @@ local function render(ui, model)
 
         local function row(parent, agent, lead, tab)
             local status = states[agent.state]
-            local tooltip = agent.title..' · '..(if lead then 'Lead · ' else '')..status.label
+            local tooltip = agent.title..' · '..(if tab and #tab.workers > 0 then 'Lead · ' else '')..status.label
             if agent.cwd ~= '' then tooltip = agent.cwd..'\n'..tooltip end
             if agent.message ~= '' then tooltip ..= '\n'..agent.message end
             local count = if tab then #tab.workers else 0

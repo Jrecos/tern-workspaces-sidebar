@@ -39,13 +39,10 @@ A project with one tab opens that tab directly. Grouping doesn't move panes or r
 Click **All tabs** beside **Agents** to use Tern's native tab list and filter.
 Click **Group by project** to return to the grouped view.
 
-The tree groups agents by host, then project, then each tab's lead and its workers.
-Projects use the lead's full working directory on that host, not a Git lookup.
-Tabs in the same folder share a project heading but keep separate leads and worker lists.
-Workers stay with their lead even when they use another checkout.
+Agents in a split tab appear as peers under the tab's project. Click a title to
+focus that pane without changing the split layout.
 
 Use the arrows to fold each host, project, or lead's workers independently.
-Click a task title to focus that chat at full size.
 Drag the divider above **Agents** to resize the panel. Tern saves its position when you
 release it. Double-click the divider to restore automatic sizing.
 
@@ -53,12 +50,13 @@ release it. Double-click the divider to restore automatic sizing.
 - `Ctrl+Alt+L` returns to the lead.
 - `Shift+Command+Return` restores the split layout from a full-size chat.
 
-The first agent in the split layout is the default lead. To choose another, focus its pane
-and run **Set current pane as lead** in the command palette. The choice lasts until the
-tab closes or the plugin reloads.
-
-The worker list comes from the tab's split layout, not process ancestry.
-Keep unrelated agents in separate tabs. Subagents without their own Tern pane do not appear.
+To group all other agents in a tab as workers, focus the lead and run
+**Set current pane as lead** in the command palette. The group uses the lead's
+working directory when available, otherwise the tab's working directory.
+Clicking a grouped chat opens it at full size. Run the same
+command on the lead to ungroup. Closing the lead or reloading the plugin also
+clears the group. Tern doesn't report process ancestry in the agent list.
+Subagents without their own Tern pane do not appear.
 
 ## Open a project in OMP or a terminal
 
