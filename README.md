@@ -1,7 +1,7 @@
 # workspaces-sidebar
 
 With vertical tabs, the sidebar shows projects above **Agents**.
-Browse hosts, projects, tab leads, and workers without
+Browse hosts, projects, agents, and their workers without
 opening the classic Workspaces sidebar. The runtime keeps its agent commands
 (`list`, `get`, `read`, `wait`, `prompt`, `start`), badges, and notification sounds.
 
@@ -32,7 +32,7 @@ avoid duplicate panels. No separate installation or patch is needed.
 ## Using Agents
 
 The upper list shows one row per project on each host, including tabs without agents.
-It uses the lead's folder, or the focused pane's folder when no lead folder is known.
+It groups tabs by their working directory.
 Click a project with several tabs to see their titles, then click a title to switch tabs.
 A project with one tab opens that tab directly. Grouping doesn't move panes or rename tabs.
 
@@ -47,16 +47,20 @@ Drag the divider above **Agents** to resize the panel. Tern saves its position w
 release it. Double-click the divider to restore automatic sizing.
 
 - `Ctrl+Alt+J` opens Tern's searchable picker for the current tab's agents.
-- `Ctrl+Alt+L` returns to the lead.
+- `Ctrl+Alt+L` returns from a linked worker pane to its parent pane.
 - `Shift+Command+Return` restores the split layout from a full-size chat.
 
-To group all other agents in a tab as workers, focus the lead and run
-**Set current pane as lead** in the command palette. The group uses the lead's
-working directory when available, otherwise the tab's working directory.
-Clicking a grouped chat opens it at full size. Run the same
-command on the lead to ungroup. Closing the lead or reloading the plugin also
-clears the group. Tern doesn't report process ancestry in the agent list.
-Subagents without their own Tern pane do not appear.
+**Native OMP tasks** appear under the pane whose OMP tray reports them.
+Click a task to send OMP its Open action. The list follows the tray, not the
+full task history. Groups with only finished tasks start collapsed.
+The sidebar checks working OMP panes every two seconds. It stops scheduling
+checks when none are working. It reads the dock, not the transcript.
+
+**Worker panes** appear under a parent when the launch command records the
+parent session UUID and the worker’s own UUID. Both must match unique OMP
+sessions on the same host. This works across tabs. For example, launch with
+`env -u OMPCODE TERN_LEAD_SESSION="$parent_sid" "$OMP" --session-id="$sid"`
+where `OMP` is the absolute path to `omp`. Unmarked panes stay independent.
 
 ## Open a project in OMP or a terminal
 

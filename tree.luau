@@ -9,6 +9,11 @@ local states = {
     waiting_input = {label = 'Needs input', icon = 'warn'},
     idle = {label = 'Idle'},
     exited = {label = 'Exited', icon = 'minus'},
+    running = {label = 'Running', icon = 'activity'},
+    queued = {label = 'Queued', icon = 'minus'},
+    failed = {label = 'Failed', icon = 'warn'},
+    stopped = {label = 'Stopped', icon = 'minus'},
+    done = {label = 'Done', icon = 'check'},
 }
 
 local function dividerClasses(value)
@@ -155,11 +160,11 @@ local function render(ui, model)
                     })
                     kit.el(projectFold, 'name', 'span', {class = 'ws-name', text = project.name})
                 end
-                for _, tab in project.tabs do
+                local function drawGroup(parent, tab, nested)
                     local lead, toggle, tabBranch
-                    if host.open and project.open then
-                        tabBranch = kit.el(projectBranch, tab.key, 'div', {
-                            class = 'ws-tab'..(if tab.active then ' ws-active' else ''),
+                    if parent then
+                        tabBranch = kit.el(parent, tab.key, 'div', {
+                            class = 'ws-tab'..(if nested then ' ws-nested' else '')..(if tab.active then ' ws-active' else ''),
                         })
                         local tabHeader = kit.el(tabBranch, 'header', 'div', {
                             class = 'ws-tab-header'..(if #tab.workers == 0 then ' ws-singleton' else ''),
@@ -180,6 +185,10 @@ local function render(ui, model)
                         current, currentNode = tab.lead.key, visibleNode
                     end
                     for _, worker in tab.workers do
+                        if worker.lead then
+                            if tabBranch and tab.open then drawGroup(tabBranch, worker, true) end
+                            continue
+                        end
                         local button
                         if tabBranch and tab.open then button = row(tabBranch, worker, false, nil) end
                         if worker.current then
@@ -187,6 +196,9 @@ local function render(ui, model)
                             currentNode = if button then button.key elseif toggle then toggle.key else visibleNode
                         end
                     end
+                end
+                for _, tab in project.tabs do
+                    drawGroup(if host.open and project.open then projectBranch else nil, tab, false)
                 end
             end
         end
