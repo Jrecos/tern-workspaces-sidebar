@@ -1,6 +1,5 @@
 local lineage = require('./lineage')
 local tray = require('./tray')
-local preview = require('./worker-preview')
 
 return function(pickProject)
 	local parents, cards, watching, sessions = {}, {}, {}, {}
@@ -101,6 +100,11 @@ return function(pickProject)
 	    return false
 	end
 
+	local function returnToLead(cx)
+	    local parent = parents[cx.session:focused()]
+	    if not parent or not selectAgent(cx, parent) then cx:toast('info', 'No linked lead for this pane') end
+	end
+
 	local function clicked(ev, cx)
 	    if ev.key == 'divider' and ev.ev == 'resize' then
 	        local y = tonumber(ev.value)
@@ -121,7 +125,9 @@ return function(pickProject)
 	        return
 	    end
 	    if ev.ev ~= 'click' then return end
-	    if ev.key == 'native' then
+	    if ev.key == 'lead' then
+	        returnToLead(cx)
+	    elseif ev.key == 'native' then
 	        local ok, err = pcall(tern.kv.set, 'nativeTabs', not nativeTabs)
 	        if not ok then
 	            cx:toast('error', 'Could not save tab view', tostring(err))
@@ -145,7 +151,7 @@ return function(pickProject)
 	    else
 	        local target = agentPanes[ev.key]
 	        if target and target.ref then
-	            preview.show(cx, target)
+	            tray.open(cx, target.pane, target.file, target.ref, selectAgent)
 	        elseif not target or not selectAgent(cx, target.pane) then
 	            cx:toast('info', 'This agent is no longer available')
 	        end
@@ -282,7 +288,7 @@ return function(pickProject)
 	            for _, card in cards[pane] or {} do
 	                if card.status == 'running' or card.status == 'queued' then group.live = true end
 	                local id = paneKey..'a'..card.ref
-	                panesByKey[id] = {pane = pane, host = host.host, file = file, ref = card.ref, status = card.status}
+	                panesByKey[id] = {pane = pane, file = file, ref = card.ref}
 	                table.insert(group.workers, {
 	                    key = id, title = card.ref, state = card.status, cwd = '', message = 'OMP task',
 	                })
@@ -352,13 +358,13 @@ return function(pickProject)
 	        mounted = false
 	        return
 	    end
+	    local model = {hosts = hosts, nativeTabs = nativeTabs, workerFloat = parents[current] ~= nil}
 	    if mounted then
-	        tern.ui.update('agents', {hosts = hosts, nativeTabs = nativeTabs})
+	        tern.ui.update('agents', model)
 	        return
 	    end
 	    local ok, saved = pcall(tern.kv.get, 'agentsDivider')
 	    if not ok then cx:toast('error', 'Could not read Agents height', tostring(saved)) end
-	    local model = {hosts = hosts, nativeTabs = nativeTabs}
 	    if type(saved) == 'number' then model.divider = saved end
 	    mounted = true
 	    tern.ui.mount('agents', {slot = 'sidebar.panel', model = model, event = clicked})
@@ -426,10 +432,7 @@ return function(pickProject)
 	tern.command({
 	    id = 'lead', title = 'Return to lead', keys = {'ctrl+alt+l'},
 	    description = 'Focus the agent that launched this worker.',
-	    run = function(cx)
-	        local parent = parents[cx.session:focused()]
-	        if not parent or not selectAgent(cx, parent) then cx:toast('info', 'No linked lead for this pane') end
-	    end,
+	    run = returnToLead,
 	})
 
 	tern.chrome.status(function()

@@ -28,17 +28,40 @@ function tray.read(cx, pane, previous)
     return table.move(previous, 1, count, 1, {})
 end
 
-function tray.retry(cx, pane, ref)
-    local node = dockTray(cx, pane)
-    if not node then return false end
+local function findComposer(node)
+    local role = node.p and node.p.role
+    if role == 'omp.editor' then return node.id end
+    if role == 'omp.tray' then return end
     for _, child in node.c or {} do
-        local p = child.p
-        if p and p.role == 'omp.tray.card' and p.item == 'agent' and p.ref == ref and p.status == 'failed' then
-            cx.session:event(pane, {ev = 'action', id = node.id, act = 'tray.retry', value = ref})
-            return true
-        end
+        local id = findComposer(child)
+        if id then return id end
     end
-    return false
+end
+
+function tray.open(cx, pane, file, ref, selectAgent)
+    local owner
+    for _, agent in cx.agents:list() do
+        if agent.pane == pane then owner = agent; break end
+    end
+    if not owner or owner.state == 'exited' or owner.omp_session_file ~= file or not cx.session:pane(pane) then
+        cx:toast('info', 'This agent is no longer available')
+        return
+    end
+    local found = false
+    for _, card in tray.read(cx, pane) or {} do
+        if card.ref == ref then found = true; break end
+    end
+    if not found then
+        cx:toast('info', 'This task left the OMP tray')
+        return
+    end
+    local tree = cx.session:surface(pane, {root = 'dock', depth = 4, nodes = 512, max_chars = 128})
+    local composer = tree and tree.main and findComposer(tree.main)
+    if not composer or not selectAgent(cx, pane) then
+        cx:toast('info', 'Return to the OMP chat before opening a worker')
+        return
+    end
+    cx.session:event(pane, {ev = 'action', sf = tree.surface.id, id = composer, act = 'focus:'..ref})
 end
 
 return tray

@@ -123,3 +123,15 @@
     background: color-mix(in srgb, var(--accent-tint-strong), var(--row-press) 45%);
 }
 
+body:has(#sidebar > .plugin-mount[data-plugin=workspaces-sidebar] .ws-tree[data-worker-float=true]) .tn-stage .tn-pane.on:not(.summoned, .glimpse, .pip),
+.tn-stage .tn-pane.on:not(.summoned, .glimpse, .pip):has(.sf-dock.sf-tray-viewed) {
+    left: 6% !important;
+    top: 8% !important;
+    width: 88% !important;
+    height: 84% !important;
+    z-index: 27;
+    border-radius: var(--pip-r);
+    background: var(--bg-3);
+    box-shadow: var(--modal-shadow), 0 0 0 150vmax var(--modal-dim);
+}
+
