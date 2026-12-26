@@ -68,6 +68,28 @@ test('worker clicks return to the existing OMP pane without creating another pan
     assert.equal(after.tabs.length, other.tabs.length);
     assert.deepEqual(after.tabs.map(tab => tab.panes), other.tabs.map(tab => tab.panes));
   }
+  function updateSurvey(sequence, status) {
+    const body = { sf: 's:1', s: sequence, ops: [['set', 'Survey', { status }]] };
+    writeFileSync(file, line({ t: 0, dir: 'out', verb: 'f', body }));
+    ctl('surface-play', './tray.jsonl');
+    ctl('tab', '2');
+    ctl('wait', '300');
+    ctl('tab', '1');
+    ctl('wait', '300');
+  }
+  updateSurvey(2, 'done');
+  assert.equal(tree('.ws-worker').length, 0);
+  click('.ws-toggle');
+  assert.equal(tree('.ws-done').length, 2);
+  updateSurvey(3, 'done');
+  assert.equal(tree('.ws-worker').length, 4);
+  click('.ws-toggle');
+  updateSurvey(4, 'queued');
+  assert.equal(tree('.ws-queued').length, 1);
+  updateSurvey(5, 'failed');
+  assert.equal(tree('.ws-worker').length, 0);
+  click('.ws-toggle');
+  assert.equal(tree('.ws-failed').length, 2);
   const exited = once(server, 'exit');
   ctl('quit');
   await exited;
