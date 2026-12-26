@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -52,9 +52,10 @@ test('worker clicks replace one live preview, including failed and unavailable s
   const ctl = (...args) => JSON.parse(execFileSync('tern', ['ctl', ...control, ...args], { env, encoding: 'utf8', timeout: 4000 }));
   const tree = selector => ctl('tree', selector).nodes;
   const click = selector => { ctl('click', selector); ctl('wait', '350'); };
-  ctl('plugins', 'load', plugin);
+  symlinkSync(plugin, join(home, 'plugin'), 'dir');
+  ctl('plugins', 'load', './plugin');
   ctl('tabs', 'vertical');
-  ctl('surface-play', file);
+  ctl('surface-play', './tray.jsonl');
   ctl('wait', '800');
   const workers = tree('.ws-worker');
   assert.equal(workers.length, 4);
