@@ -65,11 +65,17 @@ workers are available. Groups with only finished tasks start collapsed.
 Run `node --test runtime/worker-summon.test.mjs` with `tern` on `PATH` to
 check sidebar navigation in an isolated headless window.
 
-**Worker panes** appear under a parent when the launch command records the
-parent session UUID and the worker’s own UUID. Both must match unique OMP
-sessions on the same host. This works across tabs. For example, launch with
-`env -u OMPCODE TERN_LEAD_SESSION="$parent_sid" "$OMP" --session-id="$sid"`
-where `OMP` is the absolute path to `omp`. Unmarked panes stay independent.
+**Independent `/lead` workers** have their own chats and drafts. With vertical
+tabs and Workspaces Sidebar 0.10.0, click a linked worker under its lead to
+switch to its tab and center its live chat. Click **Return to lead** or press
+**Ctrl+Alt+L** to go back without stopping the worker. Escape in the chat
+belongs to OMP. This is a styled pane in the worker's tab, not a second window.
+
+Launch each worker in a background tab of the lead's Tern session:
+`tern new tab "$tern_session" --cwd "$checkout" -- env -u OMPCODE TERN_LEAD_SESSION="$parent_sid" "$OMP" --session-id="$sid"`.
+Use the lead's numeric Tern session ID, an absolute checkout path and an absolute
+path to `omp`. The lead and worker UUIDs must match unique OMP sessions on the
+same host. Existing splits stay in place. Unmarked panes stay independent.
 
 ## Open a project in OMP or a terminal
 

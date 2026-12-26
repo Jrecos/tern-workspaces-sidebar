@@ -35,8 +35,10 @@ local function render(ui, model)
     view.render(ui, '', nil, function(root)
         local panel = kit.el(root, 'agents', 'section', {
             class = 'ws-tree', ['aria-label'] = 'Agents',
+            ['data-worker-float'] = if model.workerFloat then 'true' else 'false',
         })
         panelKey = panel.key
+        ui.shortcut(panelKey, 'escape', if model.workerFloat then 'lead' else nil)
         local grip = kit.el(panel, 'divider', 'div', {
             class = 'ws-grip', role = 'separator',
             title = 'Drag to resize Agents · Double-click to reset',
@@ -51,11 +53,19 @@ local function render(ui, model)
         end
         local heading = kit.el(panel, 'heading', 'h2', {class = 'ws-heading'})
         kit.el(heading, 'icon', 'span', {class = 'ws-icon', icon = 'app-omp', ['aria-hidden'] = 'true'})
-        kit.el(heading, 'label', 'span', {text = 'Agents'})
+        if model.workerFloat then
+            kit.el(heading, 'return', 'button', {
+                class = 'ws-mode', type = 'button', text = 'Return to lead',
+                title = 'Return to lead · Ctrl+Alt+L', ['aria-label'] = 'Return to lead',
+                on = {click = function() ui.send('lead', 'click', '') end},
+            })
+        else
+            kit.el(heading, 'label', 'span', {text = 'Agents'})
+        end
         local switchLabel = if model.nativeTabs then 'Group tabs by project' else 'Show native tabs and filter'
         kit.el(heading, 'mode', 'button', {
             class = 'ws-mode', type = 'button', title = switchLabel, ['aria-label'] = switchLabel,
-            text = if model.nativeTabs then 'Group by project' else 'All tabs',
+            text = if not model.nativeTabs then 'All tabs' elseif model.workerFloat then 'Group' else 'Group by project',
             on = {click = function() ui.send('native', 'click', '') end},
         })
         local list = kit.el(panel, 'groups', 'div', {class = 'ws-scroll'})
@@ -211,6 +221,10 @@ local function render(ui, model)
 end
 
 local function event(ui, ev)
+    if ev.key == panelKey and ev.ev == 'shortcut' and ev.value == 'lead' then
+        ui.send('lead', 'click', '')
+        return
+    end
     if ev.key ~= gripKey then return view.event(ui, ev) end
     if ev.ev == 'dblclick' then
         gesture = nil

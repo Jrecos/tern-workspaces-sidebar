@@ -100,6 +100,11 @@ return function(pickProject)
 	    return false
 	end
 
+	local function returnToLead(cx)
+	    local parent = parents[cx.session:focused()]
+	    if not parent or not selectAgent(cx, parent) then cx:toast('info', 'No linked lead for this pane') end
+	end
+
 	local function clicked(ev, cx)
 	    if ev.key == 'divider' and ev.ev == 'resize' then
 	        local y = tonumber(ev.value)
@@ -120,7 +125,9 @@ return function(pickProject)
 	        return
 	    end
 	    if ev.ev ~= 'click' then return end
-	    if ev.key == 'native' then
+	    if ev.key == 'lead' then
+	        returnToLead(cx)
+	    elseif ev.key == 'native' then
 	        local ok, err = pcall(tern.kv.set, 'nativeTabs', not nativeTabs)
 	        if not ok then
 	            cx:toast('error', 'Could not save tab view', tostring(err))
@@ -351,13 +358,13 @@ return function(pickProject)
 	        mounted = false
 	        return
 	    end
+	    local model = {hosts = hosts, nativeTabs = nativeTabs, workerFloat = parents[current] ~= nil}
 	    if mounted then
-	        tern.ui.update('agents', {hosts = hosts, nativeTabs = nativeTabs})
+	        tern.ui.update('agents', model)
 	        return
 	    end
 	    local ok, saved = pcall(tern.kv.get, 'agentsDivider')
 	    if not ok then cx:toast('error', 'Could not read Agents height', tostring(saved)) end
-	    local model = {hosts = hosts, nativeTabs = nativeTabs}
 	    if type(saved) == 'number' then model.divider = saved end
 	    mounted = true
 	    tern.ui.mount('agents', {slot = 'sidebar.panel', model = model, event = clicked})
@@ -425,10 +432,7 @@ return function(pickProject)
 	tern.command({
 	    id = 'lead', title = 'Return to lead', keys = {'ctrl+alt+l'},
 	    description = 'Focus the agent that launched this worker.',
-	    run = function(cx)
-	        local parent = parents[cx.session:focused()]
-	        if not parent or not selectAgent(cx, parent) then cx:toast('info', 'No linked lead for this pane') end
-	    end,
+	    run = returnToLead,
 	})
 
 	tern.chrome.status(function()
