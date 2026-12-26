@@ -2,13 +2,7 @@
 
 tern.on("message", function(ev, _cx)
 	local data = ev.data
-	if type(data) ~= "table" then
-		return { error = "Unknown operation" }
-	end
-	if data.op == "worker" then
-		return require("./worker-log")(data.file, data.ref)
-	end
-	if data.op ~= "folders" then
+	if type(data) ~= "table" or data.op ~= "folders" then
 		return { error = "Unknown operation" }
 	end
 

@@ -51,23 +51,19 @@ release it. Double-click the divider to restore automatic sizing.
 - `Shift+Command+Return` restores the split layout from a full-size chat.
 
 **Native OMP tasks** appear under the pane whose OMP tray reports them.
-Click a task to see its recent messages and tool calls in a floating panel.
-Click another task to replace the preview. Press Escape with the panel focused
-or click Close to dismiss it. Your tabs and splits stay in place.
-For a failed task, read the error before choosing **Retry**. Retry asks OMP
-to run the task again. Opening the preview never retries it.
+Click a task to switch to its owner's tab. When OMP focuses the worker,
+the existing chat floats in the center of the tab. Check the worker name in
+the composer before sending. Click **Main** in the tray to return to the
+lead in that tab and keep the shared draft. Escape returns from an empty
+composer but can clear a draft first.
 
-The list follows the tray, not the full task history. Groups with only finished
-tasks start collapsed. The sidebar checks working OMP panes every two seconds.
-Only the selected task's preview requests its log from the host. Install
-Workspaces Sidebar 0.8.0 on both the viewing machine and each worker host.
+Workspaces Sidebar 0.9.0 uses stock Tern 1.0.4. The plugin styles the focused
+worker pane, including workers opened from OMP's tray. It doesn't create a
+split, start another process or read transcript files. OMP decides which
+workers are available. Groups with only finished tasks start collapsed.
 
-The preview shows recent user and assistant text, tool names and errors.
-It excludes tool results, tool arguments and reasoning. Session files over
-16 MiB cannot be previewed. Treat transcript text as private.
-
-Run `node --test runtime/worker-preview.test.mjs` with Tern 1.0.4 installed
-to exercise the panel in an isolated headless window.
+Run `node --test runtime/worker-summon.test.mjs` with `tern` on `PATH` to
+check sidebar navigation in an isolated headless window.
 
 **Worker panes** appear under a parent when the launch command records the
 parent session UUID and the worker’s own UUID. Both must match unique OMP
