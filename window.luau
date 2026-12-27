@@ -244,7 +244,7 @@ local function pick_project(cx: WindowCx)
 
 	local listing: { path: string, folders: { string } }? = nil
 	local pending = false
-	local browse: (WindowCx, string?) -> ()
+	local browse: (WindowCx, string?, string?) -> ()
 
 	local function act(ev: { key: string, value: string }, c: WindowCx)
 		if not current(c) then
@@ -259,7 +259,9 @@ local function pick_project(cx: WindowCx)
 			return
 		end
 		local path = shown.path
-		if ev.key == "up" then
+		if string.sub(ev.key, 1, 7) == "create:" then
+			browse(c, path, string.sub(ev.key, 8))
+		elseif ev.key == "up" then
 			if path ~= "/" then
 				browse(c, string.match(path, "^(.+)/[^/]+$") or "/")
 			end
@@ -281,9 +283,9 @@ local function pick_project(cx: WindowCx)
 		end
 	end
 
-	browse = function(c: WindowCx, requested: string?)
+	browse = function(c: WindowCx, requested: string?, name: string?)
 		pending = true
-		c.hosts:send(flow.host, { op = "folders", path = requested }):next(function(answer: any, err: any, next_cx: WindowCx?)
+		c.hosts:send(flow.host, { op = if name then "mkdir" else "folders", path = requested, name = name }):next(function(answer: any, err: any, next_cx: WindowCx?)
 			if not next_cx or not current(next_cx) then
 				return
 			end
@@ -292,7 +294,7 @@ local function pick_project(cx: WindowCx)
 				if not listing then
 					folder_flow = nil
 				end
-				next_cx:toast("error", "Could not read folders", tostring(err or answer.error))
+				next_cx:toast("error", if name then "Could not create folder" else "Could not read folders", tostring(err or answer.error))
 				return
 			end
 			local first = not listing

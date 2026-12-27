@@ -3,6 +3,8 @@ type Model = { workspace: string, path: string, folders: { string } }
 local ui
 local model: Model
 local query = ""
+local creating = false
+local draft = ""
 local matches: { number } = {}
 local selected = 0
 local first = 1
@@ -75,16 +77,22 @@ local function filter(value)
 	rows()
 end
 
-local function search()
+local function search(newFolder: boolean?)
+	creating = newFolder == true
+	draft = ""
 	-- Recreate the input because restating its field does not clear local edits.
 	ui.remove("q")
 	el("q", "search", "input", "filter")
 	ui.insert("q", "search", "clear")
-	ui.attr("q", "placeholder", "Search folders…")
-	ui.attr("q", "aria-label", "Search folders")
+	ui.attr("q", "placeholder", if creating then "New folder name · Enter to create" else "Search folders…")
+	ui.attr("q", "aria-label", if creating then "New folder name" else "Search folders")
+	ui.attr("clear", "aria-label", if creating then "Cancel new folder" else "Clear search")
 	ui.attr("q", "autocomplete", "off")
 	ui.attr("q", "autofocus", "true")
-	ui.field("q", "")
+	ui.field("q", if creating then "" else query)
+	if creating then
+		ui.shortcut("q", "escape", "cancel")
+	end
 	ui.bind("q", "input")
 	ui.shortcut("q", "up", "previous")
 	ui.shortcut("q", "down", "next")
@@ -139,6 +147,9 @@ return {
 		el("up", "nav", "button", "up", nil, "arrow-up")
 		ui.attr("up", "aria-label", "Parent folder")
 		el("crumb", "nav", "div", "path")
+		el("new", "nav", "button", "up", nil, "plus")
+		ui.attr("new", "aria-label", "New folder")
+		ui.attr("new", "title", "New folder")
 		el("search", "root", "div", "search", nil, "search")
 		el("q", "search", "input", "filter")
 		el("clear", "search", "button", "clear", nil, "x")
@@ -156,14 +167,22 @@ return {
 	update = update,
 	event = function(u, ev)
 		ui = u
-		if ev.ev == "dismiss" then
+		if creating and (ev.ev == "dismiss" or (ev.ev == "shortcut" and ev.value == "cancel")) then
+			search()
+		elseif ev.ev == "dismiss" then
 			ui.send("x", "click", model.path)
 		elseif ev.ev == "input" and ev.key == "q" then
-			if ev.value ~= query then
+			if creating then
+				draft = ev.value
+			elseif ev.value ~= query then
 				filter(ev.value)
 			end
 		elseif ev.ev == "shortcut" and ev.key == "q" then
-			if ev.value == "previous" then
+			if creating then
+				if ev.value == "browse" then
+					ui.send("create:" .. draft, "click", model.path)
+				end
+			elseif ev.value == "previous" then
 				move(-1)
 			elseif ev.value == "next" then
 				move(1)
@@ -172,7 +191,11 @@ return {
 			end
 		elseif ev.ev == "click" then
 			local key = ev.key
-			if key == "clear" then
+			if key == "new" then
+				search(not creating)
+			elseif creating and key == "clear" then
+				search()
+			elseif key == "clear" then
 				filter("")
 				search()
 			elseif key == "more" then

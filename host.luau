@@ -2,7 +2,7 @@
 
 tern.on("message", function(ev, _cx)
 	local data = ev.data
-	if type(data) ~= "table" or data.op ~= "folders" then
+	if type(data) ~= "table" or (data.op ~= "folders" and data.op ~= "mkdir") then
 		return { error = "Unknown operation" }
 	end
 
@@ -26,6 +26,22 @@ tern.on("message", function(ev, _cx)
 	path = string.gsub(path, "/+$", "")
 	if path == "" then
 		path = "/"
+	end
+
+	if data.op == "mkdir" then
+		local name = data.name
+		if type(name) ~= "string" or not string.find(name, "%S") or name == "." or name == ".." or string.find(name, "[/%c]") then
+			return { error = "Enter a single folder name without slashes or control characters." }
+		end
+		local child = (if path == "/" then "/" else path .. "/") .. name
+		if tern.fs.exists(child) then
+			return { error = "That name already exists." }
+		end
+		local created, reason = pcall(tern.fs.mkdir, child)
+		if not created then
+			return { error = tostring(reason) }
+		end
+		path = child
 	end
 
 	local ok, entries = pcall(tern.fs.list, path)

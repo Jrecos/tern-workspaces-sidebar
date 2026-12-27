@@ -88,7 +88,7 @@ you browse. Each host lists its own folders.
 3. Check the folder name at the bottom. Click **Open OMP** or **Terminal** to open a
    new tab there. Both buttons stay visible while you search or scroll.
 
-Press Escape to cancel without opening a tab.
+Click **+** beside the path to create a folder on the selected host. Type its name and press **Enter** to enter it, or **Escape** to return to search. Escape from search closes the picker without opening a tab.
 
 ## Classic Workspaces sidebar
 
